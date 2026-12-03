@@ -1,0 +1,212 @@
+﻿  return <div className="dash-shell">
+<div className={`sidebar-overlay ${sidebarOpen ? "show" : ""}`} onClick={() => setSidebarOpen(false)}/>
+<aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
+<Link className="brand sidebar-brand" href="/">
+<img src="/logo-mark.png" alt=""/>
+<span>billora<span>.
+</span>
+
+</span>
+
+</Link>
+<div className="workspace-chip">
+<span className="workspace-monogram">{initials(settings.name || "Demo").slice(0, 1)}
+</span>
+<span>
+<strong>{settings.name || "Your business"}
+</strong>
+<small>Demo workspace
+</small>
+
+</span>
+
+</div>
+<div className="nav-label">Workspace
+</div>
+<nav aria-label="Dashboard navigation">{([ ["overview", "grid", "Overview"], ["invoices", "file", "Invoices"], ["clients", "users", "Clients"], ["reminders", "bell", "Reminders"], ["reports", "chart", "Reports"], ["settings", "settings", "Settings"] ] as const).map(([key, icon, title]) => <button key={key} className={`nav-link ${page === key ? "active" : ""}`} onClick={() => nav(key)} aria-current={page === key ? "page" : undefined}>
+<Icon name={icon}/>{title}{key === "invoices" && <span className="nav-badge">{invoices.length}
+</span>}{key === "reminders" && overdue > 0 && <span className="nav-badge">{invoices.filter((item) => item.status === "Overdue").length}
+</span>}
+</button>)}
+</nav>
+<div className="sidebar-bottom">
+<div className="quota-card">
+<div className="quota-top">
+<span>Demo workspace
+</span>
+<span>{invoices.length} invoices
+</span>
+
+</div>
+<p>Sample invoice count. No plan limit or subscription billing is active.
+</p>
+<div className="quota-track">
+<span style={{ width: `${Math.min(invoices.length / 5 * 100, 100)}%` }}/>
+
+</div>
+
+</div>
+<div className="profile-chip">
+<span className="profile-avatar">{initials(settings.name || "Demo")}
+</span>
+<span>
+<strong>{settings.name || "Demo account"}
+</strong>
+<small>Sample workspace
+</small>
+
+</span>
+
+</div>
+
+</div>
+
+</aside>
+<main className="dash-main">
+<header className="dash-topbar">
+<button className="mobile-menu" aria-label="Open dashboard navigation" onClick={() => setSidebarOpen(true)}>
+<Icon name="menu"/>
+
+</button>
+<div className="breadcrumbs">Workspace <span style={{ margin: "0 7px", color: "#cbd2cc" }}>/
+</span> <strong>{pageNames[page]}
+</strong>
+
+</div>
+<span className="top-spacer"/>
+<label className="search-field">
+<Icon name="search"/>
+<input aria-label="Search invoices or clients" placeholder="Search invoices or clients" value={query} onChange={(event) => searchDashboard(event.target.value)}/>
+
+</label>
+<button className="button small" aria-label="Reminders" onClick={() => nav("reminders")}>
+<Icon name="bell"/>
+
+</button>
+
+</header>
+<div className="content">{currentView}
+</div>
+
+</main>{toast && <div className="toast" role="status">{toast}
+</div>}{modal && <div className="modal-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(null); }}>
+<section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+<div className="modal-head">
+<h2 id="modal-title">{modal === "invoice" ? activeInvoice ? "Edit invoice" : "Create an invoice" : activeClient ? "Edit client" : "Add a client"}
+</h2>
+<button className="close-button" onClick={() => { setModal(null); setEditingInvoice(null); setEditingClient(null); }} aria-label="Close">Ã—
+</button>
+
+</div>{modal === "invoice" ? <form onSubmit={submitInvoice}>
+<div className="modal-body">
+<div className="demo-note" style={{ marginBottom: 14 }}>{activeInvoice ? "Changes are saved to this browserâ€™s demo workspace." : "This creates a printable sample invoice saved to this browser only."}
+</div>
+<div className="form-grid">
+<div className="field">
+<label htmlFor="invoice-client">Client name
+</label>
+<input id="invoice-client" name="client" list="client-options" defaultValue={activeInvoice?.client || ""} required placeholder="e.g. Aditi Sharma"/>
+<datalist id="client-options">{clients.map((client) => <option key={client.email} value={client.name}/>)}
+</datalist>
+
+</div>
+<div className="field">
+<label htmlFor="invoice-email">Client email
+</label>
+<input id="invoice-email" name="email" type="email" defaultValue={activeInvoice?.email || clients.find((client) => client.name === activeInvoice?.client)?.email || ""} placeholder="client@example.com"/>
+
+</div>
+<div className="field">
+<label htmlFor="invoice-date">Invoice date
+</label>
+<input id="invoice-date" name="date" type="date" defaultValue={activeInvoice?.date || new Date().toISOString().slice(0, 10)} required/>
+
+</div>
+<div className="field">
+<label htmlFor="invoice-due">Due date
+</label>
+<input id="invoice-due" name="due" type="date" defaultValue={activeInvoice?.due || new Date(Date.now() + settings.dueDays * 86400000).toISOString().slice(0, 10)} required/>
+
+</div>
+<div className="field">
+<label htmlFor="invoice-amount">Subtotal (â‚¹)
+</label>
+<input id="invoice-amount" name="amount" type="number" min="1" step="1" defaultValue={activeInvoice?.amount ?? ""} required placeholder="25000"/>
+
+</div>
+<div className="field">
+<label htmlFor="invoice-tax">GST rate
+</label>
+<select id="invoice-tax" name="tax" defaultValue={activeInvoice?.tax ?? settings.tax}>
+<option value="0">Non-GST Â· 0%
+</option>
+<option value="5">GST Â· 5%
+</option>
+<option value="12">GST Â· 12%
+</option>
+<option value="18">GST Â· 18%
+</option>
+
+</select>
+
+</div>
+<div className="field span-2">
+<label htmlFor="invoice-description">Service or item
+</label>
+<input id="invoice-description" name="description" defaultValue={activeInvoice?.description || ""} required placeholder="e.g. Website design"/>
+
+</div>
+
+</div>
+
+</div>
+<div className="modal-foot">
+<button className="button small" type="button" onClick={() => { setModal(null); setEditingInvoice(null); }}>Cancel
+</button>
+<button className="button primary small" type="submit">
+<Icon name={activeInvoice ? "check" : "plus"}/> {activeInvoice ? "Save changes" : "Create invoice"}
+</button>
+
+</div>
+
+</form> : <form onSubmit={submitClient}>
+<div className="modal-body">
+<div className="demo-note" style={{ marginBottom: 14 }}>Client details are saved to this browser only, along with your demo invoices.
+</div>
+<div className="form-grid">
+<div className="field">
+<label htmlFor="client-name">Client name
+</label>
+<input id="client-name" name="name" defaultValue={activeClient?.name || ""} required placeholder="e.g. Aditi Sharma"/>
+
+</div>
+<div className="field">
+<label htmlFor="client-company">Company
+</label>
+<input id="client-company" name="company" defaultValue={activeClient?.company || ""} placeholder="Business name"/>
+
+</div>
+<div className="field span-2">
+<label htmlFor="client-email">Email
+</label>
+<input id="client-email" name="email" type="email" defaultValue={activeClient?.email || ""} required placeholder="hello@example.com"/>
+
+</div>
+
+</div>
+
+</div>
+<div className="modal-foot">
+<button className="button small" type="button" onClick={() => { setModal(null); setEditingClient(null); }}>Cancel
+</button>
+<button className="button primary small" type="submit">
+<Icon name={activeClient ? "check" : "plus"}/> {activeClient ? "Save changes" : "Add client"}
+</button>
+
+</div>
+
+</form>}
+</section>
+
+</div>}
+</div>;

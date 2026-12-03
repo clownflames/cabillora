@@ -1,0 +1,88 @@
+﻿    return <>
+<Heading eyebrow="A clearer picture" title="Reports" description="Useful snapshots calculated from your sample invoices.">
+<Action onClick={exportReport}>
+<Icon name="download"/> Download CSV
+</Action>
+
+</Heading>
+<DemoBanner/>
+<Stats/>
+<div className="preferences-grid">
+<section className="panel preference-panel">
+<h2>Invoices by status
+</h2>
+<p>Totals in your current example workspace.
+</p>
+<div className="report-bars">{[["Paid", totalPaid], ["Pending", pending], ["Overdue", overdue]].map(([name, amount]) => <div className="report-row" key={String(name)}>
+<span>{name}
+</span>
+<div className="bar-track">
+<span style={{ width: `${Number(amount) ? Math.max(Number(amount) / maxStatusAmount * 100, 4) : 0}%` }}/>
+
+</div>
+<strong>{money(Number(amount))}
+</strong>
+
+</div>)}
+</div>
+<p style={{ marginTop: 14 }}>These figures reflect the browser&apos;s current sample data, not reconciled bank or payment-processor records.
+</p>
+
+</section>
+<section className="panel preference-panel">
+<h2>Recent sample invoices
+</h2>
+<p>Latest examples in the current workspace.
+</p>
+<div className="activity-list">{invoices.slice(0, 4).map((invoice) => <div className="activity-row" key={invoice.id}>
+<span className="activity-icon">
+<Icon name="file"/>
+
+</span>
+<div style={{ flex: 1 }}>
+<strong>{invoice.client}
+</strong>
+<p>{invoice.id} Â· {niceDate(invoice.date)}
+</p>
+
+</div>
+<strong style={{ fontSize: 9 }}>{money(invoiceTotal(invoice))}
+</strong>
+
+</div>)}
+</div>
+
+</section>
+<section className="panel preference-panel">
+<h2>Revenue timeline
+</h2>
+<p>Live totals are sourced from your sample, not a connected database.
+</p>
+<div className="report-bars">{months.map((month, index) => <div className="report-row" key={month.key}>
+<span>{month.label}
+</span>
+<div className="bar-track">
+<span style={{ width: `${monthlyPaid[index] ? Math.max(monthlyPaid[index] / maxMonthlyPaid * 100, 4) : 0}%` }}/>
+
+</div>
+<strong>{money(monthlyPaid[index])}
+</strong>
+
+</div>)}
+</div>
+
+</section>
+<section className="panel preference-panel">
+<h2>Download or work offline
+</h2>
+<p>Export the current sample invoice list as a CSV file for a quick review.
+</p>
+<Action onClick={exportReport}>
+<Icon name="download"/> Export sample invoices
+</Action>
+
+</section>
+
+</div>
+
+</>;

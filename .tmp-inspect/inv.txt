@@ -1,0 +1,154 @@
+﻿L1: "use client";
+L2: 
+L3: import { useEffect, useState } from "react";
+L4: import { initialInvoices, money, niceDate, type Invoice } from "@/lib/demo-data";
+L5: import InvoiceActions from "@/app/invoice/[id]/invoice-actions";
+L6: 
+L7: const invoiceStorageKey = "billora-demo-invoices-v1";
+L8: const settingsStorageKey = "billora-demo-settings-v1";
+L9: type BusinessProfile = { name: string; email: string; phone: string; gstin: string; address: string; upiId: string };
+L10: const defaultBusiness: BusinessProfile = { name: "Studio Katha", email: "hello@example.com", phone: "+91 98765 43210", gstin: "", address: "", upiId: "" };
+L11: 
+L12: export default function InvoiceDocument({ id, fallback }: { id: string; fallback: Invoice | null }) {
+L13:   const [invoice, setInvoice] = useState<Invoice | null>(fallback ?? null);
+L14:   const [business, setBusiness] = useState<BusinessProfile>(defaultBusiness);
+L15:   const [ready, setReady] = useState(false);
+L16: 
+L17:   useEffect(() => {
+L18:     try {
+L19:       const savedBusiness = window.localStorage.getItem(settingsStorageKey);
+L20:       if (savedBusiness) setBusiness({ ...defaultBusiness, ...JSON.parse(savedBusiness) });
+L21:     } catch { /* Use the default business profile if saved preferences are invalid. */ }
+L22:     try {
+L23:       const stored: unknown = JSON.parse(window.localStorage.getItem(invoiceStorageKey) || "null");
+L24:       if (Array.isArray(stored)) {
+L25:         const match = (stored as Invoice[]).find((item) => item?.id === id);
+L26:         if (match) setInvoice(match);
+L27:         else if (fallback) setInvoice(fallback);
+L28:         else if (initialInvoices.some((item) => item.id === id)) setInvoice(initialInvoices.find((item) => item.id === id) || null);
+L29:       } else if (!fallback) setInvoice(initialInvoices.find((item) => item.id === id) || null);
+L30:     } catch { if (!fallback) setInvoice(initialInvoices.find((item) => item.id === id) || null); }
+L31:     setReady(true);
+L32:   }, [fallback, id]);
+L33: 
+L34:   if (!ready) return <main className="shared-wrap"><div className="card empty-state">Preparing your invoiceâ€¦</div></main>;
+L35:   if (!invoice) return <main className="shared-wrap"><InvoiceActions invoiceId={id}/><section className="panel panel-pad"><h1 style={{ fontSize: 21 }}>Invoice not found</h1><p className="muted" style={{ fontSize: 12, lineHeight: 1.7 }}>This sample invoice does not exist in this browser. Sample share links only work on the browser where the demo invoice was created.</p><a className="button" href="/dashboard" style={{ display: "inline-flex", marginTop: 8 }}>Back to dashboard</a></section></main>;
+L36: 
+L37:   const taxAmount = Math.round(invoice.amount * invoice.tax / 100);
+L38: 
+L39:   return <main className="shared-wrap">
+<InvoiceActions invoiceId={invoice.id}/>
+<article className="invoice-paper card" id="invoice">
+<div className="invoice-paper-top">
+<div>
+<h1>Invoice
+</h1>
+<small>{invoice.id}
+</small>
+<small>{business.name}{business.address ? ` Â· ${business.address}` : ""}
+</small>{business.email && <small>{business.email}{business.phone ? ` Â· ${business.phone}` : ""}
+</small>}{business.gstin && <small>GSTIN Â· {business.gstin}
+</small>}
+</div>
+<div style={{ textAlign: "right" }}>
+<span className={`pill ${invoice.status}`}>{invoice.status}
+</span>
+<small>Created {niceDate(invoice.date)}
+</small>
+
+</div>
+
+</div>
+<div className="invoice-paper-parties">
+<div>
+<small>Bill to
+</small>
+<strong>{invoice.client}
+</strong>
+<small style={{ marginTop: 5, textTransform: "none" }}>{invoice.email || "Client email not provided"}
+</small>
+
+</div>
+<div>
+<small>Due date
+</small>
+<strong>{niceDate(invoice.due)}
+</strong>
+<small style={{ marginTop: 5, textTransform: "none" }}>{invoice.description}
+</small>
+
+</div>
+
+</div>
+<div className="table-wrap">
+<table>
+<thead>
+<tr>
+<th>DESCRIPTION
+</th>
+<th>SUBTOTAL
+</th>
+<th>GST
+</th>
+<th>TOTAL
+</th>
+
+</tr>
+
+</thead>
+<tbody>
+<tr>
+<td>{invoice.description}
+</td>
+<td>{money(invoice.amount)}
+</td>
+<td>{invoice.tax}% Â· {money(taxAmount)}
+</td>
+<td>
+<strong>{money(invoice.amount + taxAmount)}
+</strong>
+
+</td>
+
+</tr>
+
+</tbody>
+
+</table>
+
+</div>
+<div className="paper-total">
+<div>
+<span>Subtotal
+</span>
+<span>{money(invoice.amount)}
+</span>
+
+</div>
+<div>
+<span>GST Â· {invoice.tax}%
+</span>
+<span>{money(taxAmount)}
+</span>
+
+</div>
+<div>
+<span>Total due
+</span>
+<span>{money(invoice.amount + taxAmount)}
+</span>
+
+</div>
+
+</div>
+<div className="success-note" style={{ marginTop: 22 }}>Sample invoice preview. Before accepting payment, connect a server-generated payment link, a verified Razorpay checkout, and a database-backed invoice.
+</div>
+<span className="button" style={{ marginTop: 15, display: "flex", pointerEvents: "none" }}>Payment checkout Â· not configured
+</span>
+
+</article>
+<p className="muted" style={{ marginTop: 14, textAlign: "center", fontSize: 10 }}>Demo invoice Â· Billora
+</p>
+
+</main>;
+L40: }

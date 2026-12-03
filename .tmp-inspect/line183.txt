@@ -1,0 +1,125 @@
+﻿    return <>
+<Heading eyebrow="An easy, friendly follow-up" title="Payment reminders" description="Choose who to contact and start a message when it suits you.">
+<Action primary onClick={() => { if (!needsFollowup.length) return notify("There are no unpaid sample invoices to remind."); notify("Choose a client below to open a WhatsApp reminder draft."); document.getElementById("follow-up-list")?.scrollIntoView({ behavior: "smooth" }); }}>
+<Icon name="send"/> Review reminders
+</Action>
+
+</Heading>
+<DemoBanner/>
+<div className="reminder-cards">
+<article className="reminder-card card">
+<div className="stat-label">Overdue<span className="stat-symbol rose">
+<Icon name="clock"/>
+
+</span>
+
+</div>
+<div className="stat-value">{invoices.filter((item) => item.status === "Overdue").length}
+</div>
+<p>{money(overdue)} in sample invoices
+</p>
+
+</article>
+<article className="reminder-card card">
+<div className="stat-label">Pending<span className="stat-symbol amber">
+<Icon name="clock"/>
+
+</span>
+
+</div>
+<div className="stat-value">{invoices.filter((item) => item.status === "Pending").length}
+</div>
+<p>{money(pending)} waiting on a sample payment
+</p>
+
+</article>
+<article className="reminder-card card">
+<div className="stat-label">Automatic reminders<span className="stat-symbol blue">
+<Icon name="bell"/>
+
+</span>
+
+</div>
+<div className="stat-value" style={{ fontSize: 16 }}>{remindersEnabled ? "Preview" : "Off"}
+</div>
+<p>Sending needs an email or messaging provider.
+</p>
+
+</article>
+
+</div>
+<section className="panel panel-pad" style={{ marginBottom: 12 }}>
+<div className="panel-heading">
+<div>
+<strong>Reminder preferences
+</strong>
+<p>Suggestions only. Messages do not send automatically.
+</p>
+
+</div>
+<button className={`toggle ${remindersEnabled ? "on" : ""}`} aria-label="Toggle reminder preview" aria-pressed={remindersEnabled} onClick={() => { const next = !remindersEnabled; setRemindersEnabled(next); try { window.localStorage.setItem(remindersStoreKey, String(next)); } catch { /* Preferences may be unavailable. */ } }}/>
+
+</div>
+<div className="setting-row">
+<div>
+<strong>Suggested first follow-up
+</strong>
+<p>A friendly message a few days after the due date.
+</p>
+
+</div>
+<span className="muted" style={{ fontSize: 9 }}>Demo preview
+</span>
+
+</div>
+<div className="setting-row">
+<div>
+<strong>Suggested second follow-up
+</strong>
+<p>Keep it personal and confirm your preferred payment details.
+</p>
+
+</div>
+<span className="muted" style={{ fontSize: 9 }}>Demo preview
+</span>
+
+</div>
+
+</section>
+<div id="follow-up-list">
+<TablePanel list={needsFollowup} title="Invoices to review"/>
+
+</div>
+<section className="panel panel-pad" style={{ marginTop: 12 }}>
+<div className="panel-heading">
+<div>
+<strong>Start a WhatsApp reminder
+</strong>
+<p>Opening WhatsApp will fill in a draft. Review it and press Send there yourself.
+</p>
+
+</div>
+
+</div>
+<div className="activity-list">{needsFollowup.map((invoice) => <div className="activity-row" key={invoice.id}>
+<span className="activity-icon">
+<Icon name="bell"/>
+
+</span>
+<div style={{ flex: 1 }}>
+<strong>{invoice.client} Â· {money(invoiceTotal(invoice))}
+</strong>
+<p>{invoice.id} Â· due {niceDate(invoice.due)}
+</p>
+
+</div>
+<button className="button small" onClick={() => void sendReminder(invoice)}>
+<Icon name="send"/> Open WhatsApp
+</button>
+
+</div>)}
+</div>
+
+</section>
+
+</>;
