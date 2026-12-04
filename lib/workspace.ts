@@ -11,6 +11,7 @@ import {
   type InvoiceStatus,
   type Workspace,
 } from "@/lib/invoice";
+import { cacheDelete, cacheGet, cacheKeys, cacheSet } from "@/lib/cache";
 import { ApiError } from "@/lib/http";
 import {
   FREE_INVOICE_LIMIT,
@@ -20,6 +21,10 @@ import {
 } from "@/lib/billing";
 
 export type SessionUser = { id: string; name: string; email: string };
+export type PublicInvoice = { invoice: Invoice; settings: BusinessSettings };
+
+const PUBLIC_INVOICE_CACHE_TTL_SECONDS = 180;
+const SETTINGS_CACHE_TTL_SECONDS = 30;
 
 type InvoiceRow = typeof invoices.$inferSelect;
 type ClientRow = typeof clients.$inferSelect;
@@ -188,12 +193,20 @@ function parseInvoiceFields(payload: unknown, partial: boolean): Partial<Invoice
 }
 
 export async function getOrCreateSettings(user: SessionUser): Promise<BusinessSettings> {
+  const cacheKey = cacheKeys.settings(user.id);
+  const cached = await cacheGet<BusinessSettings>(cacheKey);
+  if (cached) return cached;
+
   const rows = await db
     .select()
     .from(businessSettings)
     .where(eq(businessSettings.userId, user.id))
     .limit(1);
-  if (rows[0]) return toSettings(rows[0]);
+  if (rows[0]) {
+    const settings = toSettings(rows[0]);
+    await cacheSet(cacheKey, settings, SETTINGS_CACHE_TTL_SECONDS);
+    return settings;
+  }
 
   const defaults = defaultSettings(user.name, user.email);
   await db
@@ -212,6 +225,7 @@ export async function getOrCreateSettings(user: SessionUser): Promise<BusinessSe
       remindersEnabled: defaults.remindersEnabled,
     })
     .onConflictDoNothing();
+  await cacheSet(cacheKey, defaults, SETTINGS_CACHE_TTL_SECONDS);
   return defaults;
 }
 
@@ -252,8 +266,11 @@ export async function getWorkspace(user: SessionUser): Promise<Workspace> {
   };
 }
 
-export async function getPublicInvoice(token: string) {
+export async function getPublicInvoice(token: string): Promise<PublicInvoice | null> {
   if (!token) return null;
+  const cacheKey = cacheKeys.publicInvoice(token);
+  const cached = await cacheGet<PublicInvoice>(cacheKey);
+  if (cached) return cached;
   const rows = await db
     .select({
       invoice: invoices,
@@ -268,12 +285,34 @@ export async function getPublicInvoice(token: string) {
     .limit(1);
   const row = rows[0];
   if (!row) return null;
-  return {
+  const data: PublicInvoice = {
     invoice: toInvoice(row.invoice),
     settings: row.settings
       ? toSettings(row.settings)
       : defaultSettings(row.ownerName ?? "", row.ownerEmail ?? ""),
   };
+  await cacheSet(cacheKey, data, PUBLIC_INVOICE_CACHE_TTL_SECONDS);
+  return data;
+}
+
+export async function invalidatePublicInvoice(token: string): Promise<void> {
+  await cacheDelete([cacheKeys.publicInvoice(token)]);
+}
+
+export async function invalidateSettingsCache(userId: string): Promise<void> {
+  await cacheDelete([cacheKeys.settings(userId)]);
+}
+
+export async function invalidatePublicInvoicesForUser(userId: string): Promise<void> {
+  try {
+    const rows = await db
+      .select({ token: invoices.publicToken })
+      .from(invoices)
+      .where(eq(invoices.userId, userId));
+    await cacheDelete(rows.map((row) => cacheKeys.publicInvoice(row.token)));
+  } catch {
+    // Cache invalidation must never block a successful database write.
+  }
 }
 
 async function resolveClientId(
@@ -428,6 +467,7 @@ export async function updateInvoice(
     })
     .where(and(eq(invoices.id, invoiceId), eq(invoices.userId, user.id)))
     .returning();
+  await invalidatePublicInvoice(current.publicToken);
   return toInvoice(rows[0]);
 }
 
@@ -435,8 +475,9 @@ export async function deleteInvoice(user: SessionUser, invoiceId: string): Promi
   const rows = await db
     .delete(invoices)
     .where(and(eq(invoices.id, invoiceId), eq(invoices.userId, user.id)))
-    .returning({ id: invoices.id });
+    .returning({ id: invoices.id, token: invoices.publicToken });
   if (!rows[0]) throw new ApiError(404, "Invoice not found.");
+  await invalidatePublicInvoice(rows[0].token);
 }
 
 function parseClientFields(payload: unknown, partial: boolean) {
@@ -517,6 +558,7 @@ export async function updateClient(
       .update(invoices)
       .set({ clientName: nextName, clientEmail: nextEmail, clientPhone: nextPhone })
       .where(and(eq(invoices.clientId, clientId), eq(invoices.userId, user.id)));
+    await invalidatePublicInvoicesForUser(user.id);
 
     return {
       id: rows[0].id,
@@ -602,5 +644,7 @@ export async function updateSettings(
     .returning();
 
   if (!rows[0]) throw new ApiError(404, "Settings not found.");
+  await invalidateSettingsCache(user.id);
+  await invalidatePublicInvoicesForUser(user.id);
   return toSettings(rows[0]);
 }

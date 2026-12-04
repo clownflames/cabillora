@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     return Response.json({
       ...order,
       price: PRO_PRICE_RUPEES,
-      name: "Billora Pro",
+      name: "Cabillora Pro",
       description: "Unlimited invoices for 30 days",
       prefill: { name: user.name, email: user.email },
     });

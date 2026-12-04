@@ -13,10 +13,10 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const data = await getPublicInvoice(decodeURIComponent(id));
-  if (!data) return { title: "Invoice not found · Billora" };
+  if (!data) return { title: "Invoice not found · Cabillora" };
   return {
-    title: data.invoice.number + " · " + (data.settings.name || "Invoice") + " · Billora",
-    description: "Invoice " + data.invoice.number + " from " + (data.settings.name || "Billora") + ".",
+    title: data.invoice.number + " · " + (data.settings.name || "Invoice") + " · Cabillora",
+    description: "Invoice " + data.invoice.number + " from " + (data.settings.name || "Cabillora") + ".",
   };
 }
 

@@ -341,7 +341,7 @@ export default function DashboardWorkspace({ user, initialInvoices, initialClien
   const router = useRouter();
 
   useEffect(() => {
-    document.title = pageNames[page] + " · Billora";
+    document.title = pageNames[page] + " · Cabillora";
   }, [page]);
 
   const notify = useCallback((message: string) => {
@@ -426,7 +426,7 @@ export default function DashboardWorkspace({ user, initialInvoices, initialClien
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "billora-invoices.csv";
+    link.download = "cabillora-invoices.csv";
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
@@ -727,7 +727,7 @@ export default function DashboardWorkspace({ user, initialInvoices, initialClien
         <div className="flex h-14 items-center gap-2 border-b px-4">
           <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center text-xs font-bold">B</span>
           <div className="leading-tight">
-            <p className="text-sm font-semibold tracking-tight">Billora</p>
+            <p className="text-sm font-semibold tracking-tight">Cabillora</p>
             <p className="text-muted-foreground text-[10px]">Invoicing workspace</p>
           </div>
           <Button variant="ghost" size="icon-sm" className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close navigation">

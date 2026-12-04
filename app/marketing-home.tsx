@@ -26,7 +26,7 @@ export default function MarketingHome() {
     <>
       <header className="marketing-header site-header">
         <div className="container" style={{ display: "flex", alignItems: "center", width: "min(1180px,calc(100% - 48px))" }}>
-          <Link className="brand" href="/" aria-label="Billora home"><img src="/logo-mark.png" alt=""/><span>billora<span>.</span></span></Link>
+          <Link className="brand" href="/" aria-label="Cabillora home"><img src="/logo-mark.png" alt=""/><span>cabillora<span>.</span></span></Link>
           <nav className="marketing-nav" style={{ marginLeft: "auto" }}>
             <a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#pricing">Pricing</a>
           </nav>
@@ -56,7 +56,7 @@ export default function MarketingHome() {
         <section className="pricing-section" id="pricing"><div className="container"><div className="section-heading"><div className="eyebrow">Pricing that feels fair</div><h2>Start free. Grow when you&apos;re ready.</h2><p>Plenty of room to try things out before you need more.</p></div><div className="price-grid"><article className="price-card card"><h3>Free</h3><div className="price">₹0 <small>/ month</small></div><div className="price-caption">A comfortable place to start.</div><ul><li>✓ Up to 10 invoices / month</li><li>✓ GST and non-GST invoices</li><li>✓ Client &amp; payment dashboard</li><li>✓ Shareable invoice pages</li></ul><Link href="/signup" className="button" style={{ width: "100%" }}>Get started free</Link></article><article className="price-card featured card"><span className="eyebrow">Made for growing businesses</span><h3 style={{ marginTop: 10 }}>Pro</h3><div className="price">₹499 <small>/ month</small></div><div className="price-caption">More room, fewer follow-ups.</div><ul><li>✓ Unlimited invoices</li><li>✓ Payment reminders</li><li>✓ Your own logo on invoices</li><li>✓ Secure Razorpay checkout</li></ul><Link href="/signup" className="button primary" style={{ width: "100%" }}>Start with Pro</Link></article></div><p style={{ marginTop: 17, color: "var(--muted)", fontSize: 10 }}>Pro is a 30-day pass billed securely through Razorpay (UPI, cards, netbanking).</p></div></section>
         <section className="marketing-cta"><div className="container"><div className="eyebrow">Your next invoice is a good place to start</div><h2>Make getting paid feel easier.</h2><p>Set up your workspace and see what your invoice flow could look like.</p><Link href="/signup" className="button primary">Create your free account <span aria-hidden="true">→</span></Link></div></section>
       </main>
-      <footer className="site-footer"><div className="container footer-inner"><Link className="brand" style={{ fontSize: 17 }} href="/"><span>billora<span>.</span></span></Link><span>For the people building something of their own. © 2025 Billora</span></div></footer>
+      <footer className="site-footer"><div className="container footer-inner"><Link className="brand" style={{ fontSize: 17 }} href="/"><span>cabillora<span>.</span></span></Link><span>For the people building something of their own. © 2025 Cabillora</span></div></footer>
     </>
   );
 }

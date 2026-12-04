@@ -4,7 +4,7 @@ import { businessSettings } from "@/db/schema";
 import { ApiError, jsonError } from "@/lib/http";
 import { isR2Configured, putR2Object } from "@/lib/r2";
 import { requireRequestUser } from "@/lib/session";
-import { getOrCreateSettings } from "@/lib/workspace";
+import { getOrCreateSettings, invalidatePublicInvoicesForUser, invalidateSettingsCache } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +41,8 @@ export async function DELETE(request: Request) {
     const user = await requireRequestUser(request);
     await getOrCreateSettings(user);
     await db.update(businessSettings).set({ logoUrl: "" }).where(eq(businessSettings.userId, user.id));
+    await invalidateSettingsCache(user.id);
+    await invalidatePublicInvoicesForUser(user.id);
     return Response.json({ logoUrl: "" });
   } catch (error) {
     return jsonError(error);
@@ -70,6 +72,8 @@ export async function POST(request: Request) {
     const key = "logos/" + user.id + "/" + crypto.randomUUID() + "." + extension;
     const logoUrl = await putR2Object({ key, contentType: file.type, body });
     await db.update(businessSettings).set({ logoUrl }).where(eq(businessSettings.userId, user.id));
+    await invalidateSettingsCache(user.id);
+    await invalidatePublicInvoicesForUser(user.id);
     return Response.json({ logoUrl });
   } catch (error) {
     return jsonError(error);

@@ -30,6 +30,8 @@ export default defineConfig({
       R2_SECRET_ACCESS_KEY: bindings.secret(),
       R2_BUCKET_NAME: bindings.secret(),
       R2_PUBLIC_URL: bindings.secret(),
+      UPSTASH_REDIS_REST_URL: bindings.secret(),
+      UPSTASH_REDIS_REST_TOKEN: bindings.secret(),
     },
   }),
 });

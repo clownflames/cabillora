@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { businessSettings } from "@/db/schema";
+import { cacheDelete, cacheKeys } from "@/lib/cache";
 import { ApiError } from "@/lib/http";
 
 export const FREE_INVOICE_LIMIT = 10;
@@ -186,4 +187,5 @@ export async function activatePro(userId: string, paymentId: string): Promise<vo
     .update(businessSettings)
     .set({ plan: "Pro", planExpiresAt: until, razorpayPaymentId: paymentId })
     .where(eq(businessSettings.userId, userId));
+  await cacheDelete([cacheKeys.settings(userId)]);
 }

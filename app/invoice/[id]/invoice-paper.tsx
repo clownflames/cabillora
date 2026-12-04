@@ -33,7 +33,7 @@ export default function InvoicePaper({ invoice, business }: { invoice: Invoice; 
           <span className="bg-primary text-primary-foreground flex size-8 items-center justify-center">
             <FileText className="size-4" />
           </span>
-          billora<span className="text-primary">.</span>
+          cabillora<span className="text-primary">.</span>
         </Link>
         <InvoiceActions invoiceId={invoice.number} />
       </div>
@@ -50,7 +50,7 @@ export default function InvoicePaper({ invoice, business }: { invoice: Invoice; 
                 />
               ) : (
                 <span className="bg-primary/10 text-primary flex h-16 w-16 items-center justify-center border text-lg font-semibold">
-                  {initials(business.name || "Billora")}
+                  {initials(business.name || "Cabillora")}
                 </span>
               )}
               <div className="min-w-0">
@@ -152,7 +152,7 @@ export default function InvoicePaper({ invoice, business }: { invoice: Invoice; 
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-muted-foreground max-w-md text-xs leading-relaxed">
-              This invoice is stored in Billora. Online checkout is not configured yet, so no payment can be taken from
+              This invoice is stored in Cabillora. Online checkout is not configured yet, so no payment can be taken from
               this page.
             </p>
             <Badge variant="muted" className="w-fit">Checkout · not configured</Badge>
@@ -160,7 +160,7 @@ export default function InvoicePaper({ invoice, business }: { invoice: Invoice; 
         </CardContent>
       </Card>
 
-      <p className="text-muted-foreground mt-4 text-center text-xs">Billora invoice · {invoice.number}</p>
+      <p className="text-muted-foreground mt-4 text-center text-xs">Cabillora invoice · {invoice.number}</p>
     </main>
   );
 }
