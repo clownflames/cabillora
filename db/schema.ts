@@ -24,11 +24,15 @@ export const businessSettings = pgTable("business_settings", {
   phone: text("phone").notNull().default(""),
   gstin: text("gstin").notNull().default(""),
   address: text("address").notNull().default(""),
+  logoUrl: text("logo_url").notNull().default(""),
   dueDays: integer("due_days").notNull().default(7),
   taxRate: integer("tax_rate").notNull().default(18),
   prefix: text("prefix").notNull().default("INV"),
   upiId: text("upi_id").notNull().default(""),
   remindersEnabled: boolean("reminders_enabled").notNull().default(true),
+  plan: text("plan").notNull().default("Free"),
+  planExpiresAt: timestamp("plan_expires_at", { withTimezone: true }),
+  razorpayPaymentId: text("razorpay_payment_id").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()

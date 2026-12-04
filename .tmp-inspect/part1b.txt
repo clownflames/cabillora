@@ -1,0 +1,57 @@
+
+function QuickAction({
+  icon: Icon,
+  title,
+  description,
+  onClick,
+  tone = "green",
+}: {
+  icon: typeof LayoutGrid;
+  title: string;
+  description: string;
+  onClick: () => void;
+  tone?: "green" | "amber";
+}) {
+  const tones = { green: "bg-primary/10 text-primary", amber: "bg-amber-100 text-amber-700" } as const;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group bg-card hover:border-primary/40 hover:bg-muted/40 flex items-center gap-3 border p-3 text-left transition-colors"
+    >
+      <span className={cn("flex size-8 shrink-0 items-center justify-center", tones[tone])}>
+        <Icon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-semibold">{title}</span>
+        <span className="text-muted-foreground block truncate text-[10px]">{description}</span>
+      </span>
+      <ChevronRight className="text-muted-foreground size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+    </button>
+  );
+}
+
+function CashRow({ label, amount, count, dot }: { label: string; amount: number; count: number; dot: string }) {
+  return (
+    <div className="flex items-center gap-2 text-[11px]">
+      <span className={cn("size-1.5 rounded-full", dot)} />
+      <span className="text-muted-foreground">{label}</span>
+      <span className="ml-auto font-semibold">{money(amount)}</span>
+      <span className="text-muted-foreground text-[10px]">· {count}</span>
+    </div>
+  );
+}
+
+function TipRow({ icon: Icon, title, description }: { icon: typeof LayoutGrid; title: string; description: string }) {
+  return (
+    <div className="flex items-start gap-2">
+      <span className="bg-primary/10 text-primary flex size-7 shrink-0 items-center justify-center">
+        <Icon className="size-3.5" />
+      </span>
+      <div className="leading-tight">
+        <p className="text-xs font-medium">{title}</p>
+        <p className="text-muted-foreground mt-0.5 text-[10px]">{description}</p>
+      </div>
+    </div>
+  );
+}

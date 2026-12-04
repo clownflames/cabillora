@@ -1,16 +1,18 @@
 export class ApiError extends Error {
   readonly status: number;
+  readonly code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
 export function jsonError(error: unknown): Response {
   if (error instanceof ApiError) {
-    return Response.json({ error: error.message }, { status: error.status });
+    return Response.json({ error: error.message, ...(error.code ? { code: error.code } : {}) }, { status: error.status });
   }
   console.error("Unhandled API error:", error);
   return Response.json(

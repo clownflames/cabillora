@@ -1,4 +1,4 @@
-import { and, desc, eq, like } from "drizzle-orm";
+import { and, count, desc, eq, gte, like } from "drizzle-orm";
 import { db } from "@/db";
 import { businessSettings, clients, invoices } from "@/db/schema";
 import { user as authUser } from "@/db/auth-schema";
@@ -12,6 +12,12 @@ import {
   type Workspace,
 } from "@/lib/invoice";
 import { ApiError } from "@/lib/http";
+import {
+  FREE_INVOICE_LIMIT,
+  PRO_PRICE_RUPEES,
+  effectivePlan,
+  isRazorpayConfigured,
+} from "@/lib/billing";
 
 export type SessionUser = { id: string; name: string; email: string };
 
@@ -48,11 +54,14 @@ function toSettings(row: SettingsRow): BusinessSettings {
     phone: row.phone,
     gstin: row.gstin,
     address: row.address,
+    logoUrl: row.logoUrl,
     dueDays: row.dueDays,
     tax: row.taxRate,
     prefix: row.prefix,
     upiId: row.upiId,
     remindersEnabled: row.remindersEnabled,
+    plan: effectivePlan(row.plan, row.planExpiresAt),
+    planExpiresAt: row.planExpiresAt ? row.planExpiresAt.toISOString() : null,
   };
 }
 
@@ -206,17 +215,39 @@ export async function getOrCreateSettings(user: SessionUser): Promise<BusinessSe
   return defaults;
 }
 
+function monthStart(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
+export async function countInvoicesThisMonth(userId: string): Promise<number> {
+  const rows = await db
+    .select({ value: count() })
+    .from(invoices)
+    .where(and(eq(invoices.userId, userId), gte(invoices.createdAt, monthStart())));
+  return Number(rows[0]?.value ?? 0);
+}
+
 export async function getWorkspace(user: SessionUser): Promise<Workspace> {
-  const [invoiceRows, clientRows, settings] = await Promise.all([
+  const [invoiceRows, clientRows, settings, used] = await Promise.all([
     db.select().from(invoices).where(eq(invoices.userId, user.id)).orderBy(desc(invoices.createdAt)),
     db.select().from(clients).where(eq(clients.userId, user.id)).orderBy(clients.name),
     getOrCreateSettings(user),
+    countInvoicesThisMonth(user.id),
   ]);
 
   return {
     invoices: invoiceRows.map(toInvoice),
     clients: toClients(clientRows, invoiceRows),
     settings,
+    billing: {
+      price: PRO_PRICE_RUPEES,
+      currency: "INR",
+      freeLimit: FREE_INVOICE_LIMIT,
+      used,
+      remaining: settings.plan === "Pro" ? null : Math.max(FREE_INVOICE_LIMIT - used, 0),
+      configured: isRazorpayConfigured(),
+    },
     user: { name: user.name, email: user.email },
   };
 }
@@ -320,6 +351,13 @@ export async function createInvoice(user: SessionUser, payload: unknown): Promis
     throw new ApiError(400, "The due date cannot be before the invoice date.");
   }
   const settings = await getOrCreateSettings(user);
+  if (settings.plan !== "Pro" && (await countInvoicesThisMonth(user.id)) >= FREE_INVOICE_LIMIT) {
+    throw new ApiError(
+      403,
+      "You have used all " + FREE_INVOICE_LIMIT + " invoices on the Free plan this month. Upgrade to Pro for unlimited invoices.",
+      "plan_limit",
+    );
+  }
   const clientId = await resolveClientId(user.id, input.clientName, input.clientEmail, input.clientPhone);
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -532,6 +570,12 @@ export async function updateSettings(
       .replace(/[^A-Z0-9-]/g, "")
       .slice(0, 10) || "INV";
 
+  const logoUrl = String(readOptional("logoUrl", body.logoUrl) ?? "").trim();
+  if (logoUrl && !/^https?:\/\//i.test(logoUrl)) {
+    throw new ApiError(400, "Logo URL must start with http:// or https://.");
+  }
+  if (logoUrl.length > 500) throw new ApiError(400, "Logo URL is too long.");
+
   const remindersEnabled =
     typeof body.remindersEnabled === "boolean"
       ? body.remindersEnabled
@@ -547,6 +591,7 @@ export async function updateSettings(
       phone: String(readOptional("phone", body.phone) ?? "").trim(),
       gstin: String(readOptional("gstin", body.gstin) ?? "").trim(),
       address: String(readOptional("address", body.address) ?? "").trim(),
+      logoUrl,
       dueDays: dueDaysValue,
       taxRate: Math.round(tax),
       prefix,

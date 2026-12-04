@@ -1,0 +1,256 @@
+
+  const activeInvoice = invoices.find((invoice) => invoice.id === editingInvoice) ?? null;
+  const activeClient = clients.find((client) => client.id === editingClient) ?? null;
+
+  const sum = (status: InvoiceStatus) =>
+    invoices.filter((invoice) => invoice.status === status).reduce((total, invoice) => total + invoiceTotal(invoice), 0);
+  const totalPaid = sum("Paid");
+  const pending = sum("Pending");
+  const overdue = sum("Overdue");
+  const totalBilled = invoices
+    .filter((invoice) => invoice.status !== "Draft")
+    .reduce((total, invoice) => total + invoiceTotal(invoice), 0);
+  const overdueCount = invoices.filter((item) => item.status === "Overdue").length;
+  const cashTotal = totalPaid + pending + overdue;
+  const barWidth = (value: number) => (cashTotal ? Math.max((value / cashTotal) * 100, 0) : 0) + "%";
+
+  const visibleInvoices = useMemo(
+    () =>
+      invoices.filter(
+        (invoice) =>
+          (filter === "All" || invoice.status === filter) &&
+          (invoice.number + " " + invoice.client + " " + invoice.email + " " + invoice.phone + " " + invoice.description + " " + invoice.status)
+            .toLowerCase()
+            .includes(query.toLowerCase()),
+      ),
+    [invoices, filter, query],
+  );
+
+  const visibleClients = useMemo(
+    () =>
+      clients.filter((client) =>
+        (client.name + " " + client.company + " " + client.email + " " + client.phone).toLowerCase().includes(query.toLowerCase()),
+      ),
+    [clients, query],
+  );
+
+  const exportReport = () => {
+    const rows = [
+      ["Invoice", "Client", "Description", "Issue date", "Due date", "Subtotal INR", "GST percent", "Total INR", "Status"],
+      ...invoices.map((invoice) => [
+        invoice.number,
+        invoice.client,
+        invoice.description,
+        invoice.date,
+        invoice.due,
+        String(invoice.amount),
+        String(invoice.tax),
+        String(invoiceTotal(invoice)),
+        invoice.status,
+      ]),
+    ];
+    const csv = rows
+      .map((row) =>
+        row
+          .map((cell) => {
+            const safe = /^[=+@\-\t\r]/.test(cell) ? "'" : "";
+            return '"' + safe + cell.replaceAll('"', '""') + '"';
+          })
+          .join(","),
+      )
+      .join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "billora-invoices.csv";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+
+  const sendReminder = (invoice: Invoice) => {
+    const share = window.location.origin + "/invoice/" + encodeURIComponent(invoice.token);
+    const text =
+      "A friendly reminder about invoice " +
+      invoice.number +
+      " for " +
+      money(invoiceTotal(invoice)) +
+      ". View your invoice: " +
+      share;
+    window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
+    notify("WhatsApp opened with a ready-to-send reminder. Messages are never sent automatically.");
+  };
+
+  const copyInvoiceLink = async (invoice: Invoice) => {
+    const url = window.location.origin + "/invoice/" + encodeURIComponent(invoice.token);
+    try {
+      await navigator.clipboard.writeText(url);
+      notify("Invoice link copied.");
+    } catch {
+      notify("Open the invoice page to copy its link.");
+    }
+  };
+
+  const deleteInvoice = async (invoice: Invoice) => {
+    if (!window.confirm("Delete " + invoice.number + "? This permanently removes it from your account.")) return;
+    const previous = invoices;
+    setInvoices(invoices.filter((item) => item.id !== invoice.id));
+    try {
+      await request("/api/invoices/" + encodeURIComponent(invoice.id), { method: "DELETE" });
+      await reload();
+      notify(invoice.number + " deleted.");
+    } catch (error) {
+      setInvoices(previous);
+      notify(errorMessage(error));
+    }
+  };
+
+  const changeInvoiceStatus = async (id: string, status: InvoiceStatus) => {
+    const previous = invoices;
+    setInvoices(invoices.map((invoice) => (invoice.id === id ? { ...invoice, status } : invoice)));
+    try {
+      await request("/api/invoices/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ status }) });
+      await reload();
+      notify("Invoice marked " + status.toLowerCase() + ".");
+    } catch (error) {
+      setInvoices(previous);
+      notify(errorMessage(error));
+    }
+  };
+
+  const deleteClient = async (client: Client) => {
+    if (!window.confirm("Delete " + client.name + " from your clients? Existing invoices will be kept.")) return;
+    const previous = clients;
+    setClients(clients.filter((item) => item.id !== client.id));
+    try {
+      await request("/api/clients/" + encodeURIComponent(client.id), { method: "DELETE" });
+      await reload();
+      notify(client.name + " removed from your clients.");
+    } catch (error) {
+      setClients(previous);
+      notify(errorMessage(error));
+    }
+  };
+
+  const signOut = async () => {
+    try {
+      await authClient.signOut();
+    } finally {
+      router.push("/login");
+      router.refresh();
+    }
+  };
+
+  const nav = (next: Page) => {
+    setPage(next);
+    setQuery("");
+    setFilter("All");
+    setSidebarOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const searchDashboard = (value: string) => {
+    setQuery(value);
+    if (value && page !== "invoices" && page !== "clients") setPage("invoices");
+  };
+
+  const openInvoiceModal = (id: string | null) => {
+    setEditingInvoice(id);
+    setModal("invoice");
+  };
+
+  const openClientModal = (id: string | null) => {
+    setEditingClient(id);
+    setModal("client");
+  };
+
+  const closeModal = () => {
+    setModal(null);
+    setEditingInvoice(null);
+    setEditingClient(null);
+  };
+
+  const InvoiceTable = ({ list, limit, empty }: { list: Invoice[]; limit?: number; empty: string }) => {
+    const rows = limit ? list.slice(0, limit) : list;
+    return (
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Invoice</TableHead>
+            <TableHead>Client</TableHead>
+            <TableHead>Issued</TableHead>
+            <TableHead>Amount</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Due date</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={7}>
+                <EmptyState>{empty}</EmptyState>
+              </TableCell>
+            </TableRow>
+          ) : (
+            rows.map((invoice) => (
+              <TableRow key={invoice.id}>
+                <TableCell>
+                  <Link className="text-primary font-medium hover:underline" href={"/invoice/" + encodeURIComponent(invoice.token)}>
+                    {invoice.number}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <span className="bg-primary/10 text-primary flex size-6 items-center justify-center text-[9px] font-semibold">
+                      {initials(invoice.client)}
+                    </span>
+                    <div className="leading-tight">
+                      <p className="text-xs font-medium">{invoice.client}</p>
+                      <p className="text-muted-foreground text-[10px]">{invoice.phone || invoice.email || "No contact"}</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell className="text-muted-foreground">{niceDate(invoice.date)}</TableCell>
+                <TableCell className="font-medium">{money(invoiceTotal(invoice))}</TableCell>
+                <TableCell>
+                  <Select
+                    items={statusOptions}
+                    value={invoice.status}
+                    onValueChange={(value) => {
+                      if (value && value !== invoice.status) void changeInvoiceStatus(invoice.id, value as InvoiceStatus);
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label={"Change " + invoice.number + " status"}
+                      className="data-[popup-open]:bg-muted h-6 w-[104px] border-transparent bg-transparent px-1.5 text-[10px]"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {statusOptions.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="text-muted-foreground">{niceDate(invoice.due)}</TableCell>
+                <TableCell>
+                  <div className="flex items-center justify-end gap-0.5">
+                    <Button size="icon-sm" variant="ghost" aria-label={"Edit " + invoice.number} title="Edit" onClick={() => openInvoiceModal(invoice.id)}>
+                      <Pencil />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={"Copy link for " + invoice.number} title="Copy link" onClick={() => void copyInvoiceLink(invoice)}>
+                      <Copy />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={"Delete " + invoice.number} title="Delete" className="text-destructive hover:bg-destructive/10" onClick={() => void deleteInvoice(invoice)}>
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
+    );
+  };

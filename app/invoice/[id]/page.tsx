@@ -1,11 +1,24 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import InvoicePaper from "@/app/invoice/[id]/invoice-paper";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "cn";
 import { getPublicInvoice } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Invoice · Billora" };
 
 type Props = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const data = await getPublicInvoice(decodeURIComponent(id));
+  if (!data) return { title: "Invoice not found · Billora" };
+  return {
+    title: data.invoice.number + " · " + (data.settings.name || "Invoice") + " · Billora",
+    description: "Invoice " + data.invoice.number + " from " + (data.settings.name || "Billora") + ".",
+  };
+}
 
 export default async function SharedInvoicePage({ params }: Props) {
   const { id } = await params;
@@ -13,16 +26,20 @@ export default async function SharedInvoicePage({ params }: Props) {
 
   if (!data) {
     return (
-      <main className="shared-wrap">
-        <section className="panel panel-pad">
-          <h1 style={{ fontSize: 21 }}>Invoice not found</h1>
-          <p className="muted" style={{ fontSize: 12, lineHeight: 1.7 }}>
-            This invoice link is invalid or the invoice has been deleted. Ask the sender for a new link.
-          </p>
-          <a className="button" href="/dashboard" style={{ display: "inline-flex", marginTop: 8 }}>
-            Back to dashboard
-          </a>
-        </section>
+      <main className="mx-auto flex min-h-screen w-full max-w-lg items-center px-4 py-10 sm:px-6">
+        <Card className="w-full">
+          <CardHeader>
+            <CardTitle className="text-lg">Invoice not found</CardTitle>
+            <CardDescription className="text-sm leading-relaxed">
+              This invoice link is invalid or the invoice has been deleted. Ask the sender for a new link.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link className={cn(buttonVariants({ variant: "outline", size: "sm" }))} href="/dashboard">
+              Back to dashboard
+            </Link>
+          </CardContent>
+        </Card>
       </main>
     );
   }

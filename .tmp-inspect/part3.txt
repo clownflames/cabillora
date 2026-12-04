@@ -1,0 +1,309 @@
+
+  const currentView = {
+    overview: DashboardView(),
+    invoices: InvoicesView(),
+    clients: ClientsView(),
+    reminders: RemindersView(),
+    reports: ReportsView(),
+    settings: SettingsView(),
+  }[page];
+
+  return (
+    <div className="bg-background text-foreground min-h-screen">
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation overlay"
+          className="fixed inset-0 z-30 bg-black/30 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      <aside
+        className={cn(
+          "bg-sidebar fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r transition-transform duration-200 lg:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <div className="flex h-14 items-center gap-2 border-b px-4">
+          <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center text-xs font-bold">B</span>
+          <div className="leading-tight">
+            <p className="text-sm font-semibold tracking-tight">Billora</p>
+            <p className="text-muted-foreground text-[10px]">Invoicing workspace</p>
+          </div>
+          <Button variant="ghost" size="icon-sm" className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close navigation">
+            <X />
+          </Button>
+        </div>
+        <div className="px-3 py-3">
+          <div className="bg-background border px-3 py-2">
+            <p className="truncate text-xs font-semibold">{settings.name || "Your business"}</p>
+            <p className="text-muted-foreground text-[10px]">Saved to your account</p>
+          </div>
+        </div>
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Dashboard navigation">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = page === item.key;
+            const count = item.key === "invoices" ? invoices.length : item.key === "reminders" ? overdueCount : 0;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => nav(item.key)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex w-full items-center gap-2 px-2.5 py-2 text-xs font-medium transition-colors",
+                  active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <Icon className="size-3.5" />
+                {item.label}
+                {count > 0 && (
+                  <span className={cn("ml-auto px-1.5 py-0.5 text-[9px] font-semibold", active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="space-y-3 border-t p-3">
+          <div className="bg-background border p-3">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="font-medium">Your workspace</span>
+              <span className="text-muted-foreground">{invoices.length} invoices</span>
+            </div>
+            <div className="bg-muted mt-2 h-1.5 w-full overflow-hidden">
+              <div className="bg-primary h-full transition-all" style={{ width: Math.min((invoices.length / 10) * 100, 100) + "%" }} />
+            </div>
+            <p className="text-muted-foreground mt-2 text-[10px]">
+              {clients.length} clients · {plan} plan
+            </p>
+            <Button variant="outline" size="sm" className="mt-2.5 w-full justify-center" onClick={() => setModal("upgrade")}>
+              <Crown className="size-3.5" /> Upgrade plan
+            </Button>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center text-[10px] font-semibold">
+              {initials(user.name)}
+            </span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="truncate text-xs font-medium">{user.name}</p>
+              <p className="text-muted-foreground truncate text-[10px]">{user.email}</p>
+            </div>
+            <Button variant="ghost" size="icon-sm" onClick={() => void signOut()} aria-label="Sign out" title="Sign out">
+              <LogOut />
+            </Button>
+          </div>
+        </div>
+      </aside>
+      <div className="lg:pl-60">
+        <header className="bg-background/90 sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 backdrop-blur lg:px-6">
+          <Button variant="outline" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open navigation">
+            <Menu />
+          </Button>
+          <div className="text-muted-foreground hidden items-center gap-1.5 text-xs sm:flex">
+            Workspace <ChevronRight className="size-3" />
+            <span className="text-foreground font-medium">{pageNames[page]}</span>
+          </div>
+          <div className="relative ml-auto w-full max-w-xs">
+            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+            <Input
+              aria-label="Search invoices or clients"
+              placeholder="Search invoices or clients"
+              value={query}
+              onChange={(event) => searchDashboard(event.target.value)}
+              className="pl-8"
+            />
+          </div>
+          <Button variant="outline" size="sm" className="hidden gap-1.5 sm:inline-flex" onClick={() => setModal("upgrade")}>
+            <Crown className="size-3.5" />
+            {plan === "Pro" ? "Pro plan" : "Upgrade"}
+          </Button>
+          <Button variant="outline" size="icon-sm" className="relative" onClick={() => nav("reminders")} aria-label="Reminders" title="Reminders">
+            <Bell />
+            {overdueCount > 0 && (
+              <span className="bg-destructive absolute -top-1 -right-1 flex size-3.5 items-center justify-center text-[8px] font-semibold text-white">
+                {overdueCount}
+              </span>
+            )}
+          </Button>
+        </header>
+        <main className="mx-auto w-full max-w-6xl px-4 py-5 lg:px-6">{currentView}</main>
+      </div>
+      {toast && (
+        <div role="status" className="bg-foreground text-background fixed bottom-4 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 px-3 py-2 text-xs shadow-lg">
+          <CheckCircle2 className="size-3.5 shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      <Dialog open={modal !== null} onOpenChange={(open) => { if (!open) closeModal(); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {modal === "invoice"
+                ? activeInvoice
+                  ? "Edit invoice"
+                  : "Create an invoice"
+                : modal === "upgrade"
+                  ? "Upgrade your plan"
+                  : activeClient
+                    ? "Edit client"
+                    : "Add a client"}
+            </DialogTitle>
+            <DialogDescription>
+              {modal === "invoice"
+                ? "Choose the status now so paid invoices are saved as paid."
+                : modal === "upgrade"
+                  ? "Billing is not connected yet, so choosing a plan does not charge you."
+                  : "Client details are saved to your account and used to prefill invoices."}
+            </DialogDescription>
+          </DialogHeader>
+          {modal === "invoice" ? (
+            <InvoiceForm />
+          ) : modal === "client" ? (
+            <ClientForm />
+          ) : (
+            <UpgradePanel />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+
+  function DashboardView() {
+    const paidCount = invoices.filter((item) => item.status === "Paid").length;
+    const pendingCount = invoices.filter((item) => item.status === "Pending").length;
+    return (
+      <>
+        <PageHeading eyebrow="Your business, at a glance" title="Good morning 👋" description="Here is what is happening with your invoices today.">
+          <Button variant="outline" size="sm" onClick={exportReport}>
+            <Download /> Export
+          </Button>
+          <Button size="sm" onClick={() => openInvoiceModal(null)}>
+            <Plus /> New invoice
+          </Button>
+        </PageHeading>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Total collected" value={money(totalPaid)} caption={paidCount + " paid invoices · all time"} icon={TrendingUp} tone="green" />
+          <StatCard label="Pending payments" value={money(pending)} caption={pendingCount + " invoices awaiting payment"} icon={Clock} tone="amber" />
+          <StatCard label="Overdue" value={money(overdue)} caption={overdueCount + " invoices · follow up when ready"} icon={Bell} tone="rose" />
+          <StatCard label="Total invoiced" value={money(totalBilled)} caption={invoices.filter((item) => item.status !== "Draft").length + " invoices issued"} icon={FileText} tone="blue" />
+        </div>
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <QuickAction icon={Plus} title="Create an invoice" description="Build a client-ready invoice" onClick={() => openInvoiceModal(null)} />
+          <QuickAction icon={Users} title="Add a client" description="Keep your contacts together" onClick={() => openClientModal(null)} />
+          <QuickAction icon={Send} title="Review reminders" description={overdueCount + " overdue invoices to check"} onClick={() => nav("reminders")} tone="amber" />
+        </div>
+        <div className="mt-3 grid gap-3 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardHeader className="flex flex-row items-start justify-between gap-2">
+              <div>
+                <CardTitle>Payments overview</CardTitle>
+                <CardDescription>Totals by invoice status</CardDescription>
+              </div>
+              <Badge variant="success" className="gap-1.5"><span className="size-1.5 rounded-full bg-current" />Live</Badge>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-2xl font-semibold tracking-tight">
+                {money(totalBilled)}
+                <span className="text-muted-foreground ml-1.5 text-[10px] font-normal">incl. GST</span>
+              </p>
+              <div className="bg-muted flex h-2 w-full overflow-hidden">
+                <span className="bg-primary h-full" style={{ width: barWidth(totalPaid) }} />
+                <span className="h-full bg-amber-400" style={{ width: barWidth(pending) }} />
+                <span className="h-full bg-rose-400" style={{ width: barWidth(overdue) }} />
+              </div>
+              <div className="space-y-2 pt-1">
+                <CashRow label="Paid" amount={totalPaid} count={paidCount} dot="bg-primary" />
+                <CashRow label="Pending" amount={pending} count={pendingCount} dot="bg-amber-400" />
+                <CashRow label="Overdue" amount={overdue} count={overdueCount} dot="bg-rose-400" />
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between gap-2">
+              <div>
+                <CardTitle>Invoice tips</CardTitle>
+                <CardDescription>A few easy ways to stay on top</CardDescription>
+              </div>
+              <Clock className="text-muted-foreground size-4" />
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <TipRow icon={FileText} title="Make the next step obvious" description="Share the invoice page with your client." />
+              <TipRow icon={Bell} title="Follow up when ready" description="Open a prepared message; you choose when to send." />
+            </CardContent>
+          </Card>
+        </div>
+        <Card className="mt-3 overflow-hidden py-0">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 border-b py-3">
+            <div>
+              <CardTitle>Recent invoices</CardTitle>
+              <CardDescription>Latest activity in your workspace</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => nav("invoices")}>
+              All invoices <ChevronRight />
+            </Button>
+          </CardHeader>
+          <InvoiceTable list={invoices} limit={5} empty="Nothing here yet. Create an invoice and it will show up here." />
+        </Card>
+        <Card className="bg-muted/30 mt-3 border-dashed py-0">
+          <CardContent className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+            <span className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-full">
+              <ChevronRight className="size-4" />
+            </span>
+            <p className="text-xs font-semibold">Your dashboard walkthrough goes here</p>
+            <p className="text-muted-foreground max-w-sm text-[10px]">
+              Your YouTube tutorial can go right here. Add the video embed when it is ready.
+            </p>
+          </CardContent>
+        </Card>
+      </>
+    );
+  }
+
+  function InvoicesView() {
+    return (
+      <>
+        <PageHeading eyebrow="Everything in one place" title="Invoices" description="Create, share and keep an eye on what has been paid.">
+          <Button variant="outline" size="sm" onClick={exportReport}>
+            <Download /> Export CSV
+          </Button>
+          <Button size="sm" onClick={() => openInvoiceModal(null)}>
+            <Plus /> New invoice
+          </Button>
+        </PageHeading>
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+            <Input
+              aria-label="Search invoices"
+              placeholder="Search invoices or clients"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="pl-8"
+            />
+          </div>
+          <Select items={[{ label: "All statuses", value: "All" }, ...statusOptions]} value={filter} onValueChange={(value) => setFilter(value ?? "All")}>
+            <SelectTrigger className="w-full sm:w-[140px]" aria-label="Filter invoice status">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="All">All statuses</SelectItem>
+              {statusOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="text-muted-foreground text-[10px] sm:ml-auto">{visibleInvoices.length} invoices</span>
+        </div>
+        <Card className="overflow-hidden py-0">
+          <InvoiceTable list={visibleInvoices} empty="No invoices match this search." />
+        </Card>
+        <p className="text-muted-foreground mt-3 text-[10px]">
+          Invoices are saved to your account. Payment confirmation is not connected to a payment provider yet.
+        </p>
+      </>
+    );
+  }

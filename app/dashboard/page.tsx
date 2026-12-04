@@ -16,6 +16,7 @@ export default async function DashboardPage() {
       initialInvoices={workspace.invoices}
       initialClients={workspace.clients}
       initialSettings={workspace.settings}
+      initialBilling={workspace.billing}
     />
   );
 }

@@ -1,0 +1,250 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { createAuthClient } from "better-auth/react";
+import {
+  BarChart3,
+  Bell,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Copy,
+  Crown,
+  Download,
+  ExternalLink,
+  FileText,
+  IndianRupee,
+  LayoutGrid,
+  LogOut,
+  Mail,
+  Menu,
+  Pencil,
+  Phone,
+  Plus,
+  Search,
+  Send,
+  Settings,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+  Users,
+  X,
+} from "lucide-react";
+import { cn } from "cn";
+import {
+  initials,
+  invoiceStatuses,
+  invoiceTotal,
+  money,
+  niceDate,
+  type BusinessSettings,
+  type Client,
+  type Invoice,
+  type InvoiceStatus,
+  type Workspace,
+} from "@/lib/invoice";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+type Page = "overview" | "invoices" | "clients" | "reminders" | "reports" | "settings";
+type Modal = "invoice" | "client" | "upgrade" | null;
+
+const authClient = createAuthClient();
+
+const pageNames: Record<Page, string> = {
+  overview: "Overview",
+  invoices: "Invoices",
+  clients: "Clients",
+  reminders: "Reminders",
+  reports: "Reports",
+  settings: "Settings",
+};
+
+const navItems: { key: Page; label: string; icon: typeof LayoutGrid }[] = [
+  { key: "overview", label: "Overview", icon: LayoutGrid },
+  { key: "invoices", label: "Invoices", icon: FileText },
+  { key: "clients", label: "Clients", icon: Users },
+  { key: "reminders", label: "Reminders", icon: Bell },
+  { key: "reports", label: "Reports", icon: BarChart3 },
+  { key: "settings", label: "Settings", icon: Settings },
+];
+
+const statusOptions = invoiceStatuses.map((status) => ({ label: status, value: status }));
+const taxOptions = [
+  { label: "Non-GST · 0%", value: "0" },
+  { label: "GST · 5%", value: "5" },
+  { label: "GST · 12%", value: "12" },
+  { label: "GST · 18%", value: "18" },
+];
+const dueOptions = [
+  { label: "Due in 7 days", value: "7" },
+  { label: "Due in 15 days", value: "15" },
+  { label: "Due in 30 days", value: "30" },
+];
+
+const statusVariant: Record<InvoiceStatus, "success" | "warning" | "danger" | "muted"> = {
+  Paid: "success",
+  Pending: "warning",
+  Overdue: "danger",
+  Draft: "muted",
+};
+
+function StatusBadge({ status }: { status: InvoiceStatus }) {
+  return (
+    <Badge variant={statusVariant[status]} className="gap-1.5">
+      <span className="size-1.5 rounded-full bg-current" />
+      {status}
+    </Badge>
+  );
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, {
+    ...init,
+    cache: "no-store",
+    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+  });
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message =
+      body && typeof body === "object" && "error" in body && typeof body.error === "string"
+        ? body.error
+        : "Request failed (" + response.status + ").";
+    throw new Error(message);
+  }
+  return body as T;
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Something went wrong. Please try again.";
+}
+
+function PageHeading({
+  eyebrow,
+  title,
+  description,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="space-y-1">
+        <p className="text-primary text-[10px] font-semibold tracking-[0.14em] uppercase">{eyebrow}</p>
+        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <p className="text-muted-foreground text-xs">{description}</p>
+      </div>
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+function EmptyState({ children }: { children: ReactNode }) {
+  return (
+    <div className="text-muted-foreground flex flex-col items-center justify-center gap-1 px-4 py-10 text-center text-xs">
+      <Sparkles className="mb-1 size-4" />
+      {children}
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  caption,
+  icon: Icon,
+  tone,
+}: {
+  label: string;
+  value: string;
+  caption: string;
+  icon: typeof LayoutGrid;
+  tone: "green" | "amber" | "rose" | "blue";
+}) {
+  const tones = {
+    green: "bg-primary/10 text-primary",
+    amber: "bg-amber-100 text-amber-700",
+    rose: "bg-rose-100 text-rose-700",
+    blue: "bg-sky-100 text-sky-700",
+  } as const;
+  return (
+    <Card className="gap-2 py-4">
+      <CardContent className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-muted-foreground text-[11px] font-medium">{label}</p>
+          <span className={cn("flex size-6 items-center justify-center", tones[tone])}>
+            <Icon className="size-3.5" />
+          </span>
+        </div>
+        <p className="text-lg font-semibold tracking-tight">{value}</p>
+        <p className="text-muted-foreground text-[10px]">{caption}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+type Props = {
+  user: { name: string; email: string };
+  initialInvoices: Invoice[];
+  initialClients: Client[];
+  initialSettings: BusinessSettings;
+};
+
+export default function DashboardWorkspace({ user, initialInvoices, initialClients, initialSettings }: Props) {
+  const [page, setPage] = useState<Page>("overview");
+  const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices);
+  const [clients, setClients] = useState<Client[]>(initialClients);
+  const [settings, setSettings] = useState<BusinessSettings>(initialSettings);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("All");
+  const [modal, setModal] = useState<Modal>(null);
+  const [editingInvoice, setEditingInvoice] = useState<string | null>(null);
+  const [editingClient, setEditingClient] = useState<string | null>(null);
+  const [toast, setToast] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [plan, setPlan] = useState<"Free" | "Pro">("Free");
+  const router = useRouter();
+
+  useEffect(() => {
+    document.title = pageNames[page] + " · Billora";
+  }, [page]);
+
+  const notify = useCallback((message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 2800);
+  }, []);
+
+  const reload = useCallback(async () => {
+    const data = await request<Workspace>("/api/workspace");
+    setInvoices(data.invoices);
+    setClients(data.clients);
+    setSettings(data.settings);
+  }, []);

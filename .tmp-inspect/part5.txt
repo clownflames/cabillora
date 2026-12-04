@@ -1,0 +1,252 @@
+
+  function ReportsView() {
+    const today = new Date().toISOString().slice(0, 10);
+    const latestInvoiceDate = invoices.reduce((latest, invoice) => (invoice.date > latest ? invoice.date : latest), today);
+    const latestMonth = new Date(latestInvoiceDate.slice(0, 7) + "-01T00:00:00");
+    const months = Array.from({ length: 6 }, (_, index) => {
+      const date = new Date(latestMonth);
+      date.setMonth(date.getMonth() - (5 - index));
+      return {
+        key: date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0"),
+        label: new Intl.DateTimeFormat("en", { month: "short" }).format(date),
+      };
+    });
+    const monthlyPaid = months.map(({ key }) =>
+      invoices
+        .filter((invoice) => invoice.status === "Paid" && invoice.date.startsWith(key))
+        .reduce((sumValue, invoice) => sumValue + invoiceTotal(invoice), 0),
+    );
+    const maxMonthlyPaid = Math.max(...monthlyPaid, 1);
+    const maxStatusAmount = Math.max(totalPaid, pending, overdue, 1);
+    const statusRows = [
+      { name: "Paid", amount: totalPaid, color: "bg-primary" },
+      { name: "Pending", amount: pending, color: "bg-amber-400" },
+      { name: "Overdue", amount: overdue, color: "bg-rose-400" },
+    ];
+    return (
+      <>
+        <PageHeading eyebrow="A clearer picture" title="Reports" description="Useful snapshots calculated from your saved invoices.">
+          <Button variant="outline" size="sm" onClick={exportReport}>
+            <Download /> Download CSV
+          </Button>
+        </PageHeading>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Total collected" value={money(totalPaid)} caption="Paid invoices, all time" icon={TrendingUp} tone="green" />
+          <StatCard label="Pending payments" value={money(pending)} caption="Invoices awaiting payment" icon={Clock} tone="amber" />
+          <StatCard label="Overdue" value={money(overdue)} caption={overdueCount + " invoices to follow up"} icon={Bell} tone="rose" />
+          <StatCard label="Total invoiced" value={money(totalBilled)} caption="Excluding drafts" icon={FileText} tone="blue" />
+        </div>
+        <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Invoices by status</CardTitle>
+              <CardDescription>Totals in your current workspace.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {statusRows.map((row) => (
+                <div key={row.name} className="flex items-center gap-2">
+                  <span className="text-muted-foreground w-16 text-[10px]">{row.name}</span>
+                  <div className="bg-muted h-1.5 flex-1 overflow-hidden">
+                    <div className={cn("h-full", row.color)} style={{ width: (row.amount ? Math.max((row.amount / maxStatusAmount) * 100, 4) : 0) + "%" }} />
+                  </div>
+                  <span className="w-20 text-right text-[10px] font-semibold">{money(row.amount)}</span>
+                </div>
+              ))}
+              <p className="text-muted-foreground pt-1 text-[10px]">
+                These figures reflect your saved invoices, not reconciled bank or payment-processor records.
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent invoices</CardTitle>
+              <CardDescription>Latest invoices in your workspace.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {invoices.slice(0, 4).map((invoice) => (
+                <div key={invoice.id} className="flex items-center gap-2 border-b pb-2 last:border-0 last:pb-0">
+                  <span className="bg-primary/10 text-primary flex size-7 items-center justify-center"><FileText className="size-3.5" /></span>
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <p className="truncate text-xs font-medium">{invoice.client}</p>
+                    <p className="text-muted-foreground text-[10px]">{invoice.number} · {niceDate(invoice.date)}</p>
+                  </div>
+                  <span className="text-xs font-semibold">{money(invoiceTotal(invoice))}</span>
+                </div>
+              ))}
+              {invoices.length === 0 && <EmptyState>No invoices yet.</EmptyState>}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Revenue timeline</CardTitle>
+              <CardDescription>Paid totals over the last six months.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {months.map((month, index) => (
+                <div key={month.key} className="flex items-center gap-2">
+                  <span className="text-muted-foreground w-16 text-[10px]">{month.label}</span>
+                  <div className="bg-muted h-1.5 flex-1 overflow-hidden">
+                    <div
+                      className="bg-primary h-full"
+                      style={{ width: (monthlyPaid[index] ? Math.max((monthlyPaid[index] / maxMonthlyPaid) * 100, 4) : 0) + "%" }}
+                    />
+                  </div>
+                  <span className="w-20 text-right text-[10px] font-semibold">{money(monthlyPaid[index])}</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Download or work offline</CardTitle>
+              <CardDescription>Export your invoice list as a CSV file for a quick review.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button variant="outline" size="sm" onClick={exportReport}>
+                <Download /> Export invoices
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </>
+    );
+  }
+
+  function SettingsView() {
+    const updateSetting = <K extends keyof BusinessSettings>(key: K, value: BusinessSettings[K]) =>
+      setSettings((current) => ({ ...current, [key]: value }));
+    const saveSettings = async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      setSaving(true);
+      try {
+        const data = await request<{ settings: BusinessSettings }>("/api/settings", {
+          method: "PUT",
+          body: JSON.stringify(settings),
+        });
+        setSettings(data.settings);
+        notify("Business profile and invoice defaults saved.");
+      } catch (error) {
+        notify(errorMessage(error));
+      } finally {
+        setSaving(false);
+      }
+    };
+    return (
+      <form onSubmit={(event) => void saveSettings(event)}>
+        <PageHeading eyebrow="Make it yours" title="Settings" description="Your business identity, invoice defaults, and payment preferences.">
+          <Button size="sm" type="submit" disabled={saving}>
+            {saving ? "Saving…" : "Save settings"}
+          </Button>
+        </PageHeading>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Business profile</CardTitle>
+              <CardDescription>Saved to your account and printed on your invoices.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="business-name">Business name</Label>
+                <Input id="business-name" value={settings.name} onChange={(event) => updateSetting("name", event.target.value)} required />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="business-email">Business email</Label>
+                <Input id="business-email" type="email" value={settings.email} onChange={(event) => updateSetting("email", event.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="business-phone">Phone number</Label>
+                <Input id="business-phone" type="tel" value={settings.phone} onChange={(event) => updateSetting("phone", event.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="business-gst">GSTIN (optional)</Label>
+                <Input id="business-gst" value={settings.gstin} onChange={(event) => updateSetting("gstin", event.target.value)} placeholder="Enter GSTIN" />
+              </div>
+              <div className="grid gap-1.5 sm:col-span-2">
+                <Label htmlFor="business-address">Business address</Label>
+                <Input id="business-address" value={settings.address} onChange={(event) => updateSetting("address", event.target.value)} placeholder="Your business address" />
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Invoice defaults</CardTitle>
+              <CardDescription>These values prefill future invoice forms.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label>Payment terms</Label>
+                <Select items={dueOptions} value={String(settings.dueDays)} onValueChange={(value) => updateSetting("dueDays", Number(value))}>
+                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {dueOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Default GST</Label>
+                <Select items={taxOptions} value={String(settings.tax)} onValueChange={(value) => updateSetting("tax", Number(value))}>
+                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {taxOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="invoice-prefix">Invoice prefix</Label>
+                <Input
+                  id="invoice-prefix"
+                  value={settings.prefix}
+                  onChange={(event) => updateSetting("prefix", event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 10))}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="upi-id">UPI ID (optional)</Label>
+                <Input id="upi-id" value={settings.upiId} onChange={(event) => updateSetting("upiId", event.target.value)} placeholder="yourname@upi" />
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Payments and plans</CardTitle>
+              <CardDescription>Checkout is not configured. No payment will be taken from this workspace.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="bg-primary/5 border-primary/20 flex items-center justify-between gap-2 border p-2.5">
+                <div>
+                  <p className="text-muted-foreground text-[10px]">Current plan</p>
+                  <p className="text-xs font-semibold">{plan}</p>
+                </div>
+                <Badge variant={plan === "Pro" ? "success" : "muted"}>{plan === "Pro" ? "Pro" : "Free"}</Badge>
+              </div>
+              <p className="text-muted-foreground text-[10px]">
+                Invoices are stored in your account. Connect a payment provider before collecting money.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" type="button" onClick={() => setModal("upgrade")}>
+                  <Crown /> See upgrade options
+                </Button>
+                <Button size="sm" type="button" onClick={() => setModal("upgrade")}>
+                  <Sparkles /> Upgrade plan
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Authentication</CardTitle>
+              <CardDescription>You are signed in as {user.email}. Invoice data is stored per account and protected by BetterAuth.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link className={cn(buttonVariants({ variant: "outline", size: "sm" }))} href="/login">
+                Open sign-in <ExternalLink />
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      </form>
+    );
+  }

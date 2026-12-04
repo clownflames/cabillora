@@ -1,0 +1,274 @@
+
+  function InvoiceForm() {
+    return (
+      <form key={editingInvoice ?? "new-invoice"} onSubmit={(event) => void submitInvoice(event)} className="flex min-h-0 flex-1 flex-col">
+        <div className="grid gap-3 overflow-y-auto px-4 py-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-client">Client name</Label>
+            <Input
+              id="invoice-client"
+              name="client"
+              list="invoice-client-options"
+              defaultValue={activeInvoice?.client || ""}
+              required
+              placeholder="e.g. Aditi Sharma"
+            />
+            <datalist id="invoice-client-options">
+              {clients.map((client) => (
+                <option key={client.id} value={client.name} />
+              ))}
+            </datalist>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-email">Client email</Label>
+            <Input
+              id="invoice-email"
+              name="email"
+              type="email"
+              defaultValue={activeInvoice?.email || clients.find((client) => client.name === activeInvoice?.client)?.email || ""}
+              placeholder="client@example.com"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-phone">Client phone</Label>
+            <Input
+              id="invoice-phone"
+              name="phone"
+              type="tel"
+              defaultValue={activeInvoice?.phone || clients.find((client) => client.name === activeInvoice?.client)?.phone || ""}
+              placeholder="+91 98765 43210"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-date">Invoice date</Label>
+            <Input id="invoice-date" name="date" type="date" defaultValue={activeInvoice?.date || today} required />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-due">Due date</Label>
+            <Input id="invoice-due" name="due" type="date" defaultValue={activeInvoice?.due || defaultDue} required />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-amount">Subtotal (₹)</Label>
+            <Input
+              id="invoice-amount"
+              name="amount"
+              type="number"
+              min="1"
+              step="1"
+              defaultValue={activeInvoice?.amount ?? ""}
+              required
+              placeholder="25000"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label>GST rate</Label>
+            <Select name="tax" items={taxOptions} defaultValue={String(activeInvoice?.tax ?? settings.tax)}>
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {taxOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <Label>Status</Label>
+            <Select name="status" items={statusOptions} defaultValue={activeInvoice?.status ?? "Pending"}>
+              <SelectTrigger className="w-full" aria-label="Invoice status"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {statusOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-muted-foreground text-[10px]">Pick Paid to save a fully paid invoice right away.</p>
+          </div>
+          <div className="grid gap-1.5 sm:col-span-2">
+            <Label htmlFor="invoice-description">Service or item</Label>
+            <Input
+              id="invoice-description"
+              name="description"
+              defaultValue={activeInvoice?.description || ""}
+              required
+              placeholder="e.g. Website design"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" size="sm" onClick={closeModal} disabled={saving}>Cancel</Button>
+          <Button type="submit" size="sm" disabled={saving}>
+            <Check /> {saving ? "Saving…" : activeInvoice ? "Save changes" : "Create invoice"}
+          </Button>
+        </DialogFooter>
+      </form>
+    );
+  }
+
+  function ClientForm() {
+    return (
+      <form key={editingClient ?? "new-client"} onSubmit={(event) => void submitClient(event)} className="flex min-h-0 flex-1 flex-col">
+        <div className="grid gap-3 overflow-y-auto px-4 py-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="client-name">Client name</Label>
+            <Input id="client-name" name="name" defaultValue={activeClient?.name || ""} required placeholder="e.g. Aditi Sharma" />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="client-company">Company</Label>
+            <Input id="client-company" name="company" defaultValue={activeClient?.company || ""} placeholder="Business name" />
+          </div>
+          <div className="grid gap-1.5 sm:col-span-2">
+            <Label htmlFor="client-email">Email</Label>
+            <Input id="client-email" name="email" type="email" defaultValue={activeClient?.email || ""} placeholder="hello@example.com" />
+          </div>
+          <div className="grid gap-1.5 sm:col-span-2">
+            <Label htmlFor="client-phone">Phone</Label>
+            <Input id="client-phone" name="phone" type="tel" defaultValue={activeClient?.phone || ""} placeholder="+91 98765 43210" />
+          </div>
+          <p className="text-muted-foreground text-[10px] sm:col-span-2">Email and phone are both optional. Add one, both, or neither.</p>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" size="sm" onClick={closeModal} disabled={saving}>Cancel</Button>
+          <Button type="submit" size="sm" disabled={saving}>
+            {activeClient ? <Check /> : <Plus />} {saving ? "Saving…" : activeClient ? "Save changes" : "Add client"}
+          </Button>
+        </DialogFooter>
+      </form>
+    );
+  }
+
+  function UpgradePanel() {
+    return (
+      <>
+        <div className="grid gap-3 overflow-y-auto px-4 py-4 sm:grid-cols-2">
+          <div className={cn("border p-3", plan === "Free" ? "border-primary bg-primary/5" : "bg-background")}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="bg-muted flex size-7 items-center justify-center text-[10px] font-semibold">F</span>
+              {plan === "Free" && <Badge variant="outline">Current</Badge>}
+            </div>
+            <p className="mt-2 text-xs font-semibold">Free</p>
+            <p className="text-muted-foreground text-[10px]">10 invoices per month</p>
+            <div className="mt-3 flex items-center justify-between text-[10px]">
+              <span className="text-muted-foreground">Price</span>
+              <strong>{money(0)}</strong>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between text-[10px]">
+              <span className="text-muted-foreground">Clients</span>
+              <strong>Unlimited</strong>
+            </div>
+          </div>
+          <div className={cn("border p-3", plan === "Pro" ? "border-primary bg-primary/5" : "bg-background")}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="bg-primary/10 text-primary flex size-7 items-center justify-center text-[10px] font-semibold">P</span>
+              {plan === "Pro" ? <Badge variant="success">Current</Badge> : <Badge variant="outline">Popular</Badge>}
+            </div>
+            <p className="mt-2 text-xs font-semibold">Pro</p>
+            <p className="text-muted-foreground text-[10px]">Unlimited invoices and priority support</p>
+            <div className="mt-3 flex items-center justify-between text-[10px]">
+              <span className="text-muted-foreground">Price</span>
+              <strong>{money(499)}<span className="text-muted-foreground font-normal"> / month</span></strong>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between text-[10px]">
+              <span className="text-muted-foreground">Support</span>
+              <strong>Priority</strong>
+            </div>
+          </div>
+          <p className="text-muted-foreground text-[10px] sm:col-span-2">
+            Upgrade billing is not live yet, so this choice is not charged or saved after reload.
+          </p>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" size="sm" onClick={closeModal}>Close</Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setPlan("Pro");
+              closeModal();
+              notify("Pro plan selected. Connect Razorpay billing to charge subscriptions.");
+            }}
+          >
+            <Crown /> Choose Pro
+          </Button>
+        </DialogFooter>
+      </>
+    );
+  }
+
+  async function submitInvoice(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const form = new FormData(event.currentTarget);
+      const payload = {
+        clientName: String(form.get("client") || "").trim(),
+        clientEmail: String(form.get("email") || "").trim(),
+        clientPhone: String(form.get("phone") || "").trim(),
+        description: String(form.get("description") || "").trim(),
+        issueDate: String(form.get("date") || ""),
+        dueDate: String(form.get("due") || ""),
+        amount: Number(form.get("amount")),
+        taxRate: Number(form.get("tax")),
+        status: String(form.get("status") || "Pending") as InvoiceStatus,
+      };
+      if (!payload.clientName) throw new Error("Client name is required.");
+      if (!payload.description) throw new Error("Describe the service or item.");
+      if (!payload.issueDate || !payload.dueDate) throw new Error("Add the invoice and due dates.");
+      if (payload.dueDate < payload.issueDate) throw new Error("The due date cannot be before the invoice date.");
+      if (!Number.isFinite(payload.amount) || payload.amount <= 0) throw new Error("Enter a subtotal greater than zero.");
+      if (!Number.isFinite(payload.taxRate) || payload.taxRate < 0 || payload.taxRate > 100) {
+        throw new Error("Choose a valid GST rate.");
+      }
+      const editing = activeInvoice;
+      if (editing) {
+        await request("/api/invoices/" + encodeURIComponent(editing.id), {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await request("/api/invoices", { method: "POST", body: JSON.stringify(payload) });
+      }
+      await reload();
+      closeModal();
+      setPage("invoices");
+      notify(editing ? "Invoice " + editing.number + " updated." : "Invoice created and saved.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (error) {
+      notify(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitClient(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const form = new FormData(event.currentTarget);
+      const payload = {
+        name: String(form.get("name") || "").trim(),
+        company: String(form.get("company") || "").trim(),
+        email: String(form.get("email") || "").trim(),
+        phone: String(form.get("phone") || "").trim(),
+      };
+      if (!payload.name) throw new Error("Client name is required.");
+      const editing = activeClient;
+      if (editing) {
+        await request("/api/clients/" + encodeURIComponent(editing.id), {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await request("/api/clients", { method: "POST", body: JSON.stringify(payload) });
+      }
+      await reload();
+      closeModal();
+      setPage("clients");
+      notify(editing ? payload.name + " updated." : "Client added to your workspace.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (error) {
+      notify(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+}

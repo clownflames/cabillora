@@ -29,23 +29,38 @@ export type Client = {
   invoices: number;
 };
 
+export type Plan = "Free" | "Pro";
+
+export type Billing = {
+  price: number;
+  currency: "INR";
+  freeLimit: number;
+  used: number;
+  remaining: number | null;
+  configured: boolean;
+};
+
 export type BusinessSettings = {
   name: string;
   email: string;
   phone: string;
   gstin: string;
   address: string;
+  logoUrl: string;
   dueDays: number;
   tax: number;
   prefix: string;
   upiId: string;
   remindersEnabled: boolean;
+  plan: Plan;
+  planExpiresAt: string | null;
 };
 
 export type Workspace = {
   invoices: Invoice[];
   clients: Client[];
   settings: BusinessSettings;
+  billing: Billing;
   user: { name: string; email: string };
 };
 
@@ -55,11 +70,14 @@ export const defaultSettings = (name = "", email = ""): BusinessSettings => ({
   phone: "",
   gstin: "",
   address: "",
+  logoUrl: "",
   dueDays: 7,
   tax: 18,
   prefix: "INV",
   upiId: "",
   remindersEnabled: true,
+  plan: "Free",
+  planExpiresAt: null,
 });
 
 export const invoiceTotal = (invoice: Pick<Invoice, "amount" | "tax">) =>

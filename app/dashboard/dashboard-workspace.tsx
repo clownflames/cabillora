@@ -1,40 +1,79 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createAuthClient } from "better-auth/react";
+import {
+  BarChart3,
+  Bell,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Copy,
+  CreditCard,
+  Crown,
+  Download,
+  ExternalLink,
+  FileText,
+  LayoutGrid,
+  LogOut,
+  Mail,
+  Menu,
+  Pencil,
+  Phone,
+  Plus,
+  Search,
+  Send,
+  Settings,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+  Upload,
+  Users,
+  X,
+} from "lucide-react";
+import { cn } from "cn";
 import {
   initials,
   invoiceStatuses,
   invoiceTotal,
   money,
   niceDate,
+  type Billing,
   type BusinessSettings,
   type Client,
   type Invoice,
   type InvoiceStatus,
   type Workspace,
 } from "@/lib/invoice";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type Page = "overview" | "invoices" | "clients" | "reminders" | "reports" | "settings";
-type IconName =
-  | "grid"
-  | "file"
-  | "users"
-  | "bell"
-  | "chart"
-  | "settings"
-  | "plus"
-  | "search"
-  | "download"
-  | "send"
-  | "clock"
-  | "arrow"
-  | "menu"
-  | "external"
-  | "copy"
-  | "check";
+type Modal = "invoice" | "client" | "upgrade" | null;
 
 const authClient = createAuthClient();
 
@@ -47,148 +86,59 @@ const pageNames: Record<Page, string> = {
   settings: "Settings",
 };
 
-function Icon({ name }: { name: IconName }) {
-  const shared = {
-    width: 16,
-    height: 16,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.8,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    "aria-hidden": true as const,
-  };
-  const paths: Record<IconName, ReactNode> = {
-    grid: (
-      <>
-        <rect x="3" y="3" width="8" height="8" rx="2" />
-        <rect x="13" y="3" width="8" height="5" rx="2" />
-        <rect x="13" y="10" width="8" height="11" rx="2" />
-        <rect x="3" y="13" width="8" height="8" rx="2" />
-      </>
-    ),
-    file: (
-      <>
-        <path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
-        <path d="M14 3v6h6M9 14h7M9 18h7" />
-      </>
-    ),
-    users: (
-      <>
-        <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-        <circle cx="10" cy="7" r="4" />
-        <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-      </>
-    ),
-    bell: (
-      <>
-        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
-      </>
-    ),
-    chart: (
-      <>
-        <path d="M3 3v18h18M8 15l4-5 4 3 5-7" />
-      </>
-    ),
-    settings: (
-      <>
-        <circle cx="12" cy="12" r="3" />
-        <path d="m19 13.5 1.4 1.1-1.5 2.6-1.7-.6-1.4.8-.3 1.8h-3l-.3-1.8-1.5-.8-1.7.6-1.5-2.6 1.5-1.1v-1.7l-1.5-1.1 1.5-2.6 1.7.6 1.5-.8.3-1.8h3l.3 1.8 1.4.8 1.7-.6 1.5 2.6-1.4 1.1z" transform="translate(-1 -1)" />
-      </>
-    ),
-    plus: (
-      <>
-        <path d="M12 5v14M5 12h14" />
-      </>
-    ),
-    search: (
-      <>
-        <circle cx="11" cy="11" r="7" />
-        <path d="m20 20-4-4" />
-      </>
-    ),
-    download: (
-      <>
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
-      </>
-    ),
-    send: (
-      <>
-        <path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" />
-      </>
-    ),
-    clock: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
-      </>
-    ),
-    arrow: (
-      <>
-        <path d="M7 17 17 7M7 7h10v10" />
-      </>
-    ),
-    menu: (
-      <>
-        <path d="M4 7h16M4 12h16M4 17h16" />
-      </>
-    ),
-    external: (
-      <>
-        <path d="M14 3h7v7M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-      </>
-    ),
-    copy: (
-      <>
-        <rect x="8" y="8" width="13" height="13" rx="2" />
-        <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
-      </>
-    ),
-    check: (
-      <>
-        <path d="m5 12 4 4L19 6" />
-      </>
-    ),
-  };
-  return <svg {...shared}>{paths[name]}</svg>;
-}
+const navItems: { key: Page; label: string; icon: typeof LayoutGrid }[] = [
+  { key: "overview", label: "Overview", icon: LayoutGrid },
+  { key: "invoices", label: "Invoices", icon: FileText },
+  { key: "clients", label: "Clients", icon: Users },
+  { key: "reminders", label: "Reminders", icon: Bell },
+  { key: "reports", label: "Reports", icon: BarChart3 },
+  { key: "settings", label: "Settings", icon: Settings },
+];
 
-function Avatar({ name }: { name: string }) {
-  return <span className="client-dot">{initials(name)}</span>;
-}
+const statusOptions = invoiceStatuses.map((status) => ({ label: status, value: status }));
+const taxOptions = [
+  { label: "Non-GST · 0%", value: "0" },
+  { label: "GST · 5%", value: "5" },
+  { label: "GST · 12%", value: "12" },
+  { label: "GST · 18%", value: "18" },
+];
+const dueOptions = [
+  { label: "Due in 7 days", value: "7" },
+  { label: "Due in 15 days", value: "15" },
+  { label: "Due in 30 days", value: "30" },
+];
 
-function VideoPlaceholder() {
+const statusVariant: Record<InvoiceStatus, "success" | "warning" | "danger" | "muted"> = {
+  Paid: "success",
+  Pending: "warning",
+  Overdue: "danger",
+  Draft: "muted",
+};
+
+function StatusBadge({ status }: { status: InvoiceStatus }) {
   return (
-    <section className="video-placeholder video-dash" aria-label="Dashboard YouTube video placeholder">
-      <div>
-        <span className="play-circle" aria-hidden="true">
-          ▶
-        </span>
-        <strong>Your dashboard walkthrough goes here</strong>
-        <p>
-          Your YouTube tutorial can go right here.
-          <br />
-          Add the video embed when it&apos;s ready.
-        </p>
-      </div>
-    </section>
+    <Badge variant={statusVariant[status]} className="gap-1.5">
+      <span className="size-1.5 rounded-full bg-current" />
+      {status}
+    </Badge>
   );
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    cache: "no-store",
-    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
-  });
+  const headers = new Headers(init?.headers);
+  if (!(typeof FormData !== "undefined" && init?.body instanceof FormData)) {
+    headers.set("content-type", "application/json");
+  }
+  const response = await fetch(url, { ...init, cache: "no-store", headers });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const message =
       body && typeof body === "object" && "error" in body && typeof body.error === "string"
         ? body.error
         : "Request failed (" + response.status + ").";
-    throw new Error(message);
+    const error = new Error(message) as Error & { code?: string };
+    if (body && typeof body === "object" && "code" in body && typeof body.code === "string") error.code = body.code;
+    throw error;
   }
   return body as T;
 }
@@ -197,32 +147,197 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
 
+function shortDate(value: string) {
+  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
+}
+
+function errorCode(error: unknown) {
+  return error instanceof Error && "code" in error && typeof (error as { code?: unknown }).code === "string"
+    ? (error as { code: string }).code
+    : undefined;
+}
+
+type RazorpaySuccess = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+type RazorpayInstance = { open: () => void; on: (event: string, handler: (payload: unknown) => void) => void };
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => RazorpayInstance;
+  }
+}
+
+function loadRazorpay(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") return resolve(false);
+    if (window.Razorpay) return resolve(true);
+    const existing = document.getElementById("razorpay-checkout") as HTMLScriptElement | null;
+    if (existing) {
+      existing.addEventListener("load", () => resolve(Boolean(window.Razorpay)), { once: true });
+      existing.addEventListener("error", () => resolve(false), { once: true });
+      window.setTimeout(() => resolve(Boolean(window.Razorpay)), 10000);
+      return;
+    }
+    const script = document.createElement("script");
+    script.id = "razorpay-checkout";
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    window.setTimeout(() => resolve(Boolean(window.Razorpay)), 10000);
+    document.body.appendChild(script);
+  });
+}
+
+function PageHeading({
+  eyebrow,
+  title,
+  description,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="space-y-1">
+        <p className="text-primary text-[10px] font-semibold tracking-[0.14em] uppercase">{eyebrow}</p>
+        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <p className="text-muted-foreground text-xs">{description}</p>
+      </div>
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+function EmptyState({ children }: { children: ReactNode }) {
+  return (
+    <div className="text-muted-foreground flex flex-col items-center justify-center gap-1 px-4 py-10 text-center text-xs">
+      <Sparkles className="mb-1 size-4" />
+      {children}
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  caption,
+  icon: Icon,
+  tone,
+}: {
+  label: string;
+  value: string;
+  caption: string;
+  icon: typeof LayoutGrid;
+  tone: "green" | "amber" | "rose" | "blue";
+}) {
+  const tones = {
+    green: "bg-primary/10 text-primary",
+    amber: "bg-amber-100 text-amber-700",
+    rose: "bg-rose-100 text-rose-700",
+    blue: "bg-sky-100 text-sky-700",
+  } as const;
+  return (
+    <Card className="gap-2 py-4">
+      <CardContent className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-muted-foreground text-[11px] font-medium">{label}</p>
+          <span className={cn("flex size-6 items-center justify-center", tones[tone])}>
+            <Icon className="size-3.5" />
+          </span>
+        </div>
+        <p className="text-lg font-semibold tracking-tight">{value}</p>
+        <p className="text-muted-foreground text-[10px]">{caption}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+
+function QuickAction({
+  icon: Icon,
+  title,
+  description,
+  onClick,
+  tone = "green",
+}: {
+  icon: typeof LayoutGrid;
+  title: string;
+  description: string;
+  onClick: () => void;
+  tone?: "green" | "amber";
+}) {
+  const tones = { green: "bg-primary/10 text-primary", amber: "bg-amber-100 text-amber-700" } as const;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group bg-card hover:border-primary/40 hover:bg-muted/40 flex items-center gap-3 border p-3 text-left transition-colors"
+    >
+      <span className={cn("flex size-8 shrink-0 items-center justify-center", tones[tone])}>
+        <Icon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-semibold">{title}</span>
+        <span className="text-muted-foreground block truncate text-[10px]">{description}</span>
+      </span>
+      <ChevronRight className="text-muted-foreground size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+    </button>
+  );
+}
+
+function CashRow({ label, amount, count, dot }: { label: string; amount: number; count: number; dot: string }) {
+  return (
+    <div className="flex items-center gap-2 text-[11px]">
+      <span className={cn("size-1.5 rounded-full", dot)} />
+      <span className="text-muted-foreground">{label}</span>
+      <span className="ml-auto font-semibold">{money(amount)}</span>
+      <span className="text-muted-foreground text-[10px]">· {count}</span>
+    </div>
+  );
+}
+
+function TipRow({ icon: Icon, title, description }: { icon: typeof LayoutGrid; title: string; description: string }) {
+  return (
+    <div className="flex items-start gap-2">
+      <span className="bg-primary/10 text-primary flex size-7 shrink-0 items-center justify-center">
+        <Icon className="size-3.5" />
+      </span>
+      <div className="leading-tight">
+        <p className="text-xs font-medium">{title}</p>
+        <p className="text-muted-foreground mt-0.5 text-[10px]">{description}</p>
+      </div>
+    </div>
+  );
+}
 type Props = {
   user: { name: string; email: string };
   initialInvoices: Invoice[];
   initialClients: Client[];
   initialSettings: BusinessSettings;
+  initialBilling: Billing;
 };
 
-export default function DashboardWorkspace({
-  user,
-  initialInvoices,
-  initialClients,
-  initialSettings,
-}: Props) {
+export default function DashboardWorkspace({ user, initialInvoices, initialClients, initialSettings, initialBilling }: Props) {
   const [page, setPage] = useState<Page>("overview");
   const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices);
   const [clients, setClients] = useState<Client[]>(initialClients);
   const [settings, setSettings] = useState<BusinessSettings>(initialSettings);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
-  const [modal, setModal] = useState<"invoice" | "client" | "upgrade" | null>(null);
+  const [modal, setModal] = useState<Modal>(null);
   const [editingInvoice, setEditingInvoice] = useState<string | null>(null);
   const [editingClient, setEditingClient] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [plan, setPlan] = useState<"Free" | "Pro">("Free");
+  const [billing, setBilling] = useState<Billing>(initialBilling);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState("");
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const plan = settings.plan;
   const router = useRouter();
 
   useEffect(() => {
@@ -239,57 +354,36 @@ export default function DashboardWorkspace({
     setInvoices(data.invoices);
     setClients(data.clients);
     setSettings(data.settings);
+    setBilling(data.billing);
   }, []);
 
-  const deleteInvoice = async (invoice: Invoice) => {
-    if (!window.confirm("Delete " + invoice.number + "? This permanently removes it from your account.")) return;
-    const previous = invoices;
-    setInvoices(invoices.filter((item) => item.id !== invoice.id));
-    try {
-      await request("/api/invoices/" + encodeURIComponent(invoice.id), { method: "DELETE" });
-      await reload();
-      notify(invoice.number + " deleted.");
-    } catch (error) {
-      setInvoices(previous);
-      notify(errorMessage(error));
-    }
-  };
 
-  const changeInvoiceStatus = async (id: string, status: InvoiceStatus) => {
-    const previous = invoices;
-    setInvoices(invoices.map((invoice) => (invoice.id === id ? { ...invoice, status } : invoice)));
-    try {
-      await request("/api/invoices/" + encodeURIComponent(id), {
-        method: "PATCH",
-        body: JSON.stringify({ status }),
-      });
-      await reload();
-      notify("Invoice marked " + status.toLowerCase() + ".");
-    } catch (error) {
-      setInvoices(previous);
-      notify(errorMessage(error));
-    }
-  };
+  const today = new Date().toISOString().slice(0, 10);
+  const defaultDueDate = new Date();
+  defaultDueDate.setDate(defaultDueDate.getDate() + settings.dueDays);
+  const defaultDue = defaultDueDate.toISOString().slice(0, 10);
 
-  const nav = (next: Page) => {
-    setPage(next);
-    setQuery("");
-    setFilter("All");
-    setSidebarOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  const activeInvoice = invoices.find((invoice) => invoice.id === editingInvoice) ?? null;
+  const activeClient = clients.find((client) => client.id === editingClient) ?? null;
 
-  const searchDashboard = (value: string) => {
-    setQuery(value);
-    if (value && page !== "invoices" && page !== "clients") setPage("invoices");
-  };
+  const sum = (status: InvoiceStatus) =>
+    invoices.filter((invoice) => invoice.status === status).reduce((total, invoice) => total + invoiceTotal(invoice), 0);
+  const totalPaid = sum("Paid");
+  const pending = sum("Pending");
+  const overdue = sum("Overdue");
+  const totalBilled = invoices
+    .filter((invoice) => invoice.status !== "Draft")
+    .reduce((total, invoice) => total + invoiceTotal(invoice), 0);
+  const overdueCount = invoices.filter((item) => item.status === "Overdue").length;
+  const cashTotal = totalPaid + pending + overdue;
+  const barWidth = (value: number) => (cashTotal ? Math.max((value / cashTotal) * 100, 0) : 0) + "%";
 
   const visibleInvoices = useMemo(
     () =>
       invoices.filter(
         (invoice) =>
           (filter === "All" || invoice.status === filter) &&
-          (invoice.number + " " + invoice.client + " " + invoice.email + " " + invoice.description + " " + invoice.status)
+          (invoice.number + " " + invoice.client + " " + invoice.email + " " + invoice.phone + " " + invoice.description + " " + invoice.status)
             .toLowerCase()
             .includes(query.toLowerCase()),
       ),
@@ -303,17 +397,6 @@ export default function DashboardWorkspace({
       ),
     [clients, query],
   );
-
-  const sum = (status: InvoiceStatus) =>
-    invoices
-      .filter((invoice) => invoice.status === status)
-      .reduce((total, invoice) => total + invoiceTotal(invoice), 0);
-  const totalPaid = sum("Paid");
-  const pending = sum("Pending");
-  const overdue = sum("Overdue");
-  const totalBilled = invoices
-    .filter((invoice) => invoice.status !== "Draft")
-    .reduce((total, invoice) => total + invoiceTotal(invoice), 0);
 
   const exportReport = () => {
     const rows = [
@@ -357,8 +440,7 @@ export default function DashboardWorkspace({
       money(invoiceTotal(invoice)) +
       ". View your invoice: " +
       share;
-    const whatsapp = "https://wa.me/?text=" + encodeURIComponent(text);
-    window.open(whatsapp, "_blank", "noopener,noreferrer");
+    window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
     notify("WhatsApp opened with a ready-to-send reminder. Messages are never sent automatically.");
   };
 
@@ -372,6 +454,47 @@ export default function DashboardWorkspace({
     }
   };
 
+  const deleteInvoice = async (invoice: Invoice) => {
+    if (!window.confirm("Delete " + invoice.number + "? This permanently removes it from your account.")) return;
+    const previous = invoices;
+    setInvoices(invoices.filter((item) => item.id !== invoice.id));
+    try {
+      await request("/api/invoices/" + encodeURIComponent(invoice.id), { method: "DELETE" });
+      await reload();
+      notify(invoice.number + " deleted.");
+    } catch (error) {
+      setInvoices(previous);
+      notify(errorMessage(error));
+    }
+  };
+
+  const changeInvoiceStatus = async (id: string, status: InvoiceStatus) => {
+    const previous = invoices;
+    setInvoices(invoices.map((invoice) => (invoice.id === id ? { ...invoice, status } : invoice)));
+    try {
+      await request("/api/invoices/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ status }) });
+      await reload();
+      notify("Invoice marked " + status.toLowerCase() + ".");
+    } catch (error) {
+      setInvoices(previous);
+      notify(errorMessage(error));
+    }
+  };
+
+  const deleteClient = async (client: Client) => {
+    if (!window.confirm("Delete " + client.name + " from your clients? Existing invoices will be kept.")) return;
+    const previous = clients;
+    setClients(clients.filter((item) => item.id !== client.id));
+    try {
+      await request("/api/clients/" + encodeURIComponent(client.id), { method: "DELETE" });
+      await reload();
+      notify(client.name + " removed from your clients.");
+    } catch (error) {
+      setClients(previous);
+      notify(errorMessage(error));
+    }
+  };
+
   const signOut = async () => {
     try {
       await authClient.signOut();
@@ -381,201 +504,33 @@ export default function DashboardWorkspace({
     }
   };
 
-  const invoiceRows = (list: Invoice[], limit?: number) => {
-    const rows = limit ? list.slice(0, limit) : list;
-    if (!rows.length) {
-      return (
-        <tr>
-          <td colSpan={7} className="empty-state">
-            Nothing here yet. Create an invoice and it will show up here.
-          </td>
-        </tr>
-      );
-    }
-    return rows.map((invoice) => (
-      <tr key={invoice.id}>
-        <td>
-          <Link className="invoice-id" href={"/invoice/" + encodeURIComponent(invoice.token)}>
-            {invoice.number}
-          </Link>
-        </td>
-        <td>
-          <div className="client-cell">
-            <Avatar name={invoice.client} />
-            {invoice.client}
-          </div>
-        </td>
-        <td>{niceDate(invoice.date)}</td>
-        <td>{money(invoiceTotal(invoice))}</td>
-        <td>
-          <select
-            className="filter-control status-select"
-            aria-label={"Change " + invoice.number + " status"}
-            value={invoice.status}
-            onChange={(event) => void changeInvoiceStatus(invoice.id, event.target.value as InvoiceStatus)}
-          >
-            {invoiceStatuses.map((status) => (
-              <option key={status}>{status}</option>
-            ))}
-          </select>
-        </td>
-        <td>{niceDate(invoice.due)}</td>
-        <td>
-          <div className="row-actions">
-            <button
-              className="text-link"
-              onClick={() => {
-                setEditingInvoice(invoice.id);
-                setModal("invoice");
-              }}
-            >
-              Edit
-            </button>
-            <button className="text-link" onClick={() => void copyInvoiceLink(invoice)}>
-              Copy link
-            </button>
-            <button className="text-link danger-link" onClick={() => void deleteInvoice(invoice)}>
-              Delete
-            </button>
-          </div>
-        </td>
-      </tr>
-    ));
+  const nav = (next: Page) => {
+    setPage(next);
+    setQuery("");
+    setFilter("All");
+    setSidebarOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const TablePanel = ({
-    list,
-    title,
-    allLink = false,
-    limit,
-  }: {
-    list: Invoice[];
-    title: string;
-    allLink?: boolean;
-    limit?: number;
-  }) => (
-    <section className="panel table-panel">
-      <div className="table-toolbar">
-        <strong>{title}</strong>
-        {allLink && (
-          <button className="text-link" onClick={() => nav("invoices")}>
-            All invoices →
-          </button>
-        )}
-      </div>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>INVOICE</th>
-              <th>CLIENT</th>
-              <th>ISSUED</th>
-              <th>AMOUNT</th>
-              <th>STATUS</th>
-              <th>DUE DATE</th>
-              <th>ACTIONS</th>
-            </tr>
-          </thead>
-          <tbody>{invoiceRows(list, limit)}</tbody>
-        </table>
-      </div>
-    </section>
-  );
-
-  const Heading = ({
-    eyebrow,
-    title,
-    description,
-    children,
-  }: {
-    eyebrow: string;
-    title: string;
-    description: string;
-    children?: ReactNode;
-  }) => (
-    <div className="page-heading">
-      <div>
-        <div className="eyebrow">{eyebrow}</div>
-        <h1>{title}</h1>
-        <p>{description}</p>
-      </div>
-      {children && <div className="page-actions">{children}</div>}
-    </div>
-  );
-
-  const Action = ({
-    children,
-    onClick,
-    primary = false,
-  }: {
-    children: ReactNode;
-    onClick?: () => void;
-    primary?: boolean;
-  }) => (
-    <button type="button" className={"button small " + (primary ? "primary" : "")} onClick={onClick}>
-      {children}
-    </button>
-  );
-
-  const WorkspaceBanner = () => (
-    <div className="demo-note demo-banner">
-      <strong>Connected workspace</strong>
-      <span>Signed in as {user.email}. Invoices, clients and settings are saved to your account.</span>
-    </div>
-  );
-
-  const Stats = () => (
-    <div className="stats-grid">
-      <article className="stat-card card">
-        <div className="stat-label">
-          Total collected
-          <span className="stat-symbol">
-            <Icon name="arrow" />
-          </span>
-        </div>
-        <div className="stat-value">{money(totalPaid)}</div>
-        <div className="stat-caption">
-          <span className="trend-up">{invoices.filter((item) => item.status === "Paid").length} paid invoices</span> · all time
-        </div>
-      </article>
-      <article className="stat-card card">
-        <div className="stat-label">
-          Pending payments
-          <span className="stat-symbol amber">
-            <Icon name="clock" />
-          </span>
-        </div>
-        <div className="stat-value">{money(pending)}</div>
-        <div className="stat-caption">
-          {invoices.filter((item) => item.status === "Pending").length} invoices awaiting payment
-        </div>
-      </article>
-      <article className="stat-card card">
-        <div className="stat-label">
-          Overdue
-          <span className="stat-symbol rose">
-            <Icon name="bell" />
-          </span>
-        </div>
-        <div className="stat-value">{money(overdue)}</div>
-        <div className="stat-caption">
-          <span className="trend-down">{invoices.filter((item) => item.status === "Overdue").length} invoices</span> · follow up when you&apos;re ready
-        </div>
-      </article>
-      <article className="stat-card card">
-        <div className="stat-label">
-          Total invoiced
-          <span className="stat-symbol blue">
-            <Icon name="file" />
-          </span>
-        </div>
-        <div className="stat-value">{money(totalBilled)}</div>
-        <div className="stat-caption">{invoices.filter((item) => item.status !== "Draft").length} invoices issued</div>
-      </article>
-    </div>
-  );
+  const searchDashboard = (value: string) => {
+    setQuery(value);
+    if (value && page !== "invoices" && page !== "clients") setPage("invoices");
+  };
 
   const openInvoiceModal = (id: string | null) => {
+    if (!id && plan !== "Pro" && billing.used >= billing.freeLimit) {
+      setEditingInvoice(null);
+      setModal("upgrade");
+      setPayError("");
+      notify(
+        "Free plan limit reached: " +
+          billing.used +
+          " of " +
+          billing.freeLimit +
+          " invoices used this month. Upgrade to Pro for unlimited invoices.",
+      );
+      return;
+    }
     setEditingInvoice(id);
     setModal("invoice");
   };
@@ -585,253 +540,554 @@ export default function DashboardWorkspace({
     setModal("client");
   };
 
-  function DashboardView() {
-    const cashTotal = totalPaid + pending + overdue;
-    const barWidth = (value: number) => (cashTotal ? (value / cashTotal) * 100 : 0) + "%";
+  const closeModal = () => {
+    setModal(null);
+    setEditingInvoice(null);
+    setEditingClient(null);
+    setPayError("");
+  };
+
+  const startCheckout = async () => {
+    setPaying(true);
+    setPayError("");
+    try {
+      const order = await request<{
+        keyId: string;
+        orderId: string;
+        amount: number;
+        currency: string;
+        price: number;
+        name: string;
+        description: string;
+        prefill: { name: string; email: string };
+      }>("/api/billing/order", { method: "POST" });
+      const ready = await loadRazorpay();
+      if (!ready || !window.Razorpay) {
+        throw new Error("Razorpay checkout did not load. Check your connection and try again.");
+      }
+      const checkout = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.orderId,
+        name: order.name,
+        description: order.description,
+        image: window.location.origin + "/logo-mark.png",
+        prefill: order.prefill,
+        notes: { plan: "Pro" },
+        theme: { color: "#138363" },
+        handler: async (response: RazorpaySuccess) => {
+          try {
+            await request("/api/billing/verify", { method: "POST", body: JSON.stringify(response) });
+            await reload();
+            closeModal();
+            notify("Payment successful. You are on Pro for the next 30 days.");
+          } catch (error) {
+            const message = errorMessage(error);
+            setPayError(message);
+            notify(message);
+          }
+        },
+        modal: {
+          ondismiss: () => setPaying(false),
+        },
+      });
+      checkout.on("payment.failed", (payload) => {
+        const description =
+          payload && typeof payload === "object" && "error" in payload
+            ? String((payload as { error?: { description?: string } }).error?.description || "")
+            : "";
+        const message = description || "The payment did not go through. Please try again.";
+        setPayError(message);
+        notify(message);
+      });
+      checkout.open();
+    } catch (error) {
+      const message = errorMessage(error);
+      setPayError(message);
+      notify(message);
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const InvoiceTable = ({ list, limit, empty }: { list: Invoice[]; limit?: number; empty: string }) => {
+    const rows = limit ? list.slice(0, limit) : list;
     return (
-      <>
-        <Heading
-          eyebrow="Your business, at a glance"
-          title="Good morning 👋"
-          description="Here's what's happening with your invoices today."
-        >
-          <Action onClick={exportReport}>
-            <Icon name="download" /> Export
-          </Action>
-          <Action primary onClick={() => openInvoiceModal(null)}>
-            <Icon name="plus" /> New invoice
-          </Action>
-        </Heading>
-        <Stats />
-        <div className="quick-row">
-          <button className="quick-card" onClick={() => openInvoiceModal(null)}>
-            <span className="stat-symbol">
-              <Icon name="plus" />
-            </span>
-            <span>
-              <strong>Create an invoice</strong>
-              <small>Build a client-ready invoice</small>
-            </span>
-          </button>
-          <button className="quick-card" onClick={() => openClientModal(null)}>
-            <span className="stat-symbol">
-              <Icon name="users" />
-            </span>
-            <span>
-              <strong>Add a client</strong>
-              <small>Keep your contacts together</small>
-            </span>
-          </button>
-          <button className="quick-card" onClick={() => nav("reminders")}>
-            <span className="stat-symbol amber">
-              <Icon name="send" />
-            </span>
-            <span>
-              <strong>Review reminders</strong>
-              <small>{invoices.filter((item) => item.status === "Overdue").length} overdue invoices to check</small>
-            </span>
-          </button>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Invoice</TableHead>
+            <TableHead>Client</TableHead>
+            <TableHead>Issued</TableHead>
+            <TableHead>Amount</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Due date</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={7}>
+                <EmptyState>{empty}</EmptyState>
+              </TableCell>
+            </TableRow>
+          ) : (
+            rows.map((invoice) => (
+              <TableRow key={invoice.id}>
+                <TableCell>
+                  <Link className="text-primary font-medium hover:underline" href={"/invoice/" + encodeURIComponent(invoice.token)}>
+                    {invoice.number}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <span className="bg-primary/10 text-primary flex size-6 items-center justify-center text-[9px] font-semibold">
+                      {initials(invoice.client)}
+                    </span>
+                    <div className="leading-tight">
+                      <p className="text-xs font-medium">{invoice.client}</p>
+                      <p className="text-muted-foreground text-[10px]">{invoice.phone || invoice.email || "No contact"}</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell className="text-muted-foreground">{niceDate(invoice.date)}</TableCell>
+                <TableCell className="font-medium">{money(invoiceTotal(invoice))}</TableCell>
+                <TableCell>
+                  <Select
+                    items={statusOptions}
+                    value={invoice.status}
+                    onValueChange={(value) => {
+                      if (value && value !== invoice.status) void changeInvoiceStatus(invoice.id, value as InvoiceStatus);
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label={"Change " + invoice.number + " status"}
+                      title="Change status"
+                      className="data-[popup-open]:bg-muted h-6 w-auto border-transparent bg-transparent p-1"
+                    >
+                      <StatusBadge status={invoice.status} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {statusOptions.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="text-muted-foreground">{niceDate(invoice.due)}</TableCell>
+                <TableCell>
+                  <div className="flex items-center justify-end gap-0.5">
+                    <Button size="icon-sm" variant="ghost" aria-label={"Edit " + invoice.number} title="Edit" onClick={() => openInvoiceModal(invoice.id)}>
+                      <Pencil />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={"Copy link for " + invoice.number} title="Copy link" onClick={() => void copyInvoiceLink(invoice)}>
+                      <Copy />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={"Delete " + invoice.number} title="Delete" className="text-destructive hover:bg-destructive/10" onClick={() => void deleteInvoice(invoice)}>
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
+    );
+  };
+
+
+  const currentView = {
+    overview: DashboardView(),
+    invoices: InvoicesView(),
+    clients: ClientsView(),
+    reminders: RemindersView(),
+    reports: ReportsView(),
+    settings: SettingsView(),
+  }[page];
+
+  return (
+    <div className="bg-background text-foreground min-h-screen">
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation overlay"
+          className="fixed inset-0 z-30 bg-black/30 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      <aside
+        className={cn(
+          "bg-sidebar fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r transition-transform duration-200 lg:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <div className="flex h-14 items-center gap-2 border-b px-4">
+          <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center text-xs font-bold">B</span>
+          <div className="leading-tight">
+            <p className="text-sm font-semibold tracking-tight">Billora</p>
+            <p className="text-muted-foreground text-[10px]">Invoicing workspace</p>
+          </div>
+          <Button variant="ghost" size="icon-sm" className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close navigation">
+            <X />
+          </Button>
         </div>
-        <div className="two-col">
-          <section className="panel panel-pad">
-            <div className="panel-heading">
-              <div>
-                <strong>Payments overview</strong>
-                <p>Totals by invoice status</p>
-              </div>
-              <span className="pill Paid">Live</span>
-            </div>
-            <div className="collection-amount">
-              {money(totalBilled)}
-              <span className="muted" style={{ marginLeft: 7, fontSize: 9, fontWeight: 450 }}>
-                incl. GST
+        <div className="px-3 py-3">
+          <div className="bg-background border px-3 py-2">
+            <p className="truncate text-xs font-semibold">{settings.name || "Your business"}</p>
+            <p className="text-muted-foreground text-[10px]">Saved to your account</p>
+          </div>
+        </div>
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Dashboard navigation">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = page === item.key;
+            const count = item.key === "invoices" ? invoices.length : item.key === "reminders" ? overdueCount : 0;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => nav(item.key)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex w-full items-center gap-2 px-2.5 py-2 text-xs font-medium transition-colors",
+                  active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <Icon className="size-3.5" />
+                {item.label}
+                {count > 0 && (
+                  <span className={cn("ml-auto px-1.5 py-0.5 text-[9px] font-semibold", active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="space-y-3 border-t p-3">
+          <div className="bg-background border p-3">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="font-medium">{plan === "Pro" ? "Pro workspace" : "Free workspace"}</span>
+              <span className={cn("text-muted-foreground", plan !== "Pro" && billing.used >= billing.freeLimit && "text-destructive font-medium")}>
+                {plan === "Pro" ? "Unlimited" : billing.used + " / " + billing.freeLimit + " invoices"}
               </span>
             </div>
-            <div className="collection-track">
-              <span style={{ width: barWidth(totalPaid) }} />
-              <span style={{ width: barWidth(pending) }} />
-              <span style={{ width: barWidth(overdue) }} />
+            <div className="bg-muted mt-2 h-1.5 w-full overflow-hidden">
+              <div
+                className={cn(
+                  "h-full transition-all",
+                  plan === "Pro" ? "bg-primary" : billing.used >= billing.freeLimit ? "bg-destructive" : "bg-primary",
+                )}
+                style={{ width: (plan === "Pro" ? 100 : Math.min((billing.used / billing.freeLimit) * 100, 100)) + "%" }}
+              />
             </div>
-            <div className="collection-list">
-              <div className="collection-row">
-                <span>Paid</span>
-                <strong>
-                  {money(totalPaid)} · {invoices.filter((item) => item.status === "Paid").length}
-                </strong>
-              </div>
-              <div className="collection-row">
-                <span>Pending</span>
-                <strong>
-                  {money(pending)} · {invoices.filter((item) => item.status === "Pending").length}
-                </strong>
-              </div>
-              <div className="collection-row">
-                <span>Overdue</span>
-                <strong>
-                  {money(overdue)} · {invoices.filter((item) => item.status === "Overdue").length}
-                </strong>
-              </div>
+            <p className="text-muted-foreground mt-2 text-[10px]">
+              {clients.length} clients · {plan} plan
+              {plan === "Pro" && settings.planExpiresAt ? " · active till " + shortDate(settings.planExpiresAt) : ""}
+            </p>
+            <Button variant="outline" size="sm" className="mt-2.5 w-full justify-center" onClick={() => setModal("upgrade")}>
+              <Crown className="size-3.5" /> {plan === "Pro" ? "Extend Pro" : "Upgrade plan"}
+            </Button>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center text-[10px] font-semibold">
+              {initials(user.name)}
+            </span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="truncate text-xs font-medium">{user.name}</p>
+              <p className="text-muted-foreground truncate text-[10px]">{user.email}</p>
             </div>
-          </section>
-          <section className="panel panel-pad">
-            <div className="panel-heading">
-              <div>
-                <strong>Invoice tips</strong>
-                <p>A few easy ways to stay on top</p>
-              </div>
-              <Icon name="clock" />
-            </div>
-            <div className="activity-list">
-              <div className="activity-row">
-                <span className="activity-icon">
-                  <Icon name="file" />
-                </span>
-                <div>
-                  <strong>Make the next step obvious</strong>
-                  <p>Share the invoice page with your client.</p>
-                </div>
-              </div>
-              <div className="activity-row">
-                <span className="activity-icon">
-                  <Icon name="bell" />
-                </span>
-                <div>
-                  <strong>Follow up when you&apos;re ready</strong>
-                  <p>Open a prepared message; you choose when to send.</p>
-                </div>
-              </div>
-            </div>
-          </section>
+            <Button variant="ghost" size="icon-sm" onClick={() => void signOut()} aria-label="Sign out" title="Sign out">
+              <LogOut />
+            </Button>
+          </div>
         </div>
-        <TablePanel list={invoices} limit={5} allLink title="Recent invoices" />
+      </aside>
+      <div className="lg:pl-60">
+        <header className="bg-background/90 sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 backdrop-blur lg:px-6">
+          <Button variant="outline" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open navigation">
+            <Menu />
+          </Button>
+          <div className="text-muted-foreground hidden items-center gap-1.5 text-xs sm:flex">
+            Workspace <ChevronRight className="size-3" />
+            <span className="text-foreground font-medium">{pageNames[page]}</span>
+          </div>
+          <div className="relative ml-auto w-full max-w-xs">
+            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+            <Input
+              aria-label="Search invoices or clients"
+              placeholder="Search invoices or clients"
+              value={query}
+              onChange={(event) => searchDashboard(event.target.value)}
+              className="pl-8"
+            />
+          </div>
+          <Button variant="outline" size="sm" className="hidden gap-1.5 sm:inline-flex" onClick={() => setModal("upgrade")}>
+            <Crown className="size-3.5" />
+            {plan === "Pro" ? "Pro plan" : "Upgrade"}
+          </Button>
+          <Button variant="outline" size="icon-sm" className="relative" onClick={() => nav("reminders")} aria-label="Reminders" title="Reminders">
+            <Bell />
+            {overdueCount > 0 && (
+              <span className="bg-destructive absolute -top-1 -right-1 flex size-3.5 items-center justify-center text-[8px] font-semibold text-white">
+                {overdueCount}
+              </span>
+            )}
+          </Button>
+        </header>
+        <main className="mx-auto w-full max-w-6xl px-4 py-5 lg:px-6">{currentView}</main>
+      </div>
+      {toast && (
+        <div role="status" className="bg-foreground text-background fixed bottom-4 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 px-3 py-2 text-xs shadow-lg">
+          <CheckCircle2 className="size-3.5 shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      <Dialog open={modal !== null} onOpenChange={(open) => { if (!open) closeModal(); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {modal === "invoice"
+                ? activeInvoice
+                  ? "Edit invoice"
+                  : "Create an invoice"
+                : modal === "upgrade"
+                  ? "Upgrade your plan"
+                  : activeClient
+                    ? "Edit client"
+                    : "Add a client"}
+            </DialogTitle>
+            <DialogDescription>
+              {modal === "invoice"
+                ? "Choose the status now so paid invoices are saved as paid."
+                : modal === "upgrade"
+                  ? "Unlock unlimited invoices with a secure Razorpay payment. Pro stays active for 30 days."
+                  : "Client details are saved to your account and used to prefill invoices."}
+            </DialogDescription>
+          </DialogHeader>
+          {modal === "invoice" ? (
+            <InvoiceForm />
+          ) : modal === "client" ? (
+            <ClientForm />
+          ) : (
+            <UpgradePanel />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+
+  function DashboardView() {
+    const paidCount = invoices.filter((item) => item.status === "Paid").length;
+    const pendingCount = invoices.filter((item) => item.status === "Pending").length;
+    return (
+      <>
+        <PageHeading eyebrow="Your business, at a glance" title="Good morning 👋" description="Here is what is happening with your invoices today.">
+          <Button variant="outline" size="sm" onClick={exportReport}>
+            <Download /> Export
+          </Button>
+          <Button size="sm" onClick={() => openInvoiceModal(null)}>
+            <Plus /> New invoice
+          </Button>
+        </PageHeading>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Total collected" value={money(totalPaid)} caption={paidCount + " paid invoices · all time"} icon={TrendingUp} tone="green" />
+          <StatCard label="Pending payments" value={money(pending)} caption={pendingCount + " invoices awaiting payment"} icon={Clock} tone="amber" />
+          <StatCard label="Overdue" value={money(overdue)} caption={overdueCount + " invoices · follow up when ready"} icon={Bell} tone="rose" />
+          <StatCard label="Total invoiced" value={money(totalBilled)} caption={invoices.filter((item) => item.status !== "Draft").length + " invoices issued"} icon={FileText} tone="blue" />
+        </div>
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <QuickAction icon={Plus} title="Create an invoice" description="Build a client-ready invoice" onClick={() => openInvoiceModal(null)} />
+          <QuickAction icon={Users} title="Add a client" description="Keep your contacts together" onClick={() => openClientModal(null)} />
+          <QuickAction icon={Send} title="Review reminders" description={overdueCount + " overdue invoices to check"} onClick={() => nav("reminders")} tone="amber" />
+        </div>
+        <div className="mt-3 grid gap-3 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardHeader className="flex flex-row items-start justify-between gap-2">
+              <div>
+                <CardTitle>Payments overview</CardTitle>
+                <CardDescription>Totals by invoice status</CardDescription>
+              </div>
+              <Badge variant="success" className="gap-1.5"><span className="size-1.5 rounded-full bg-current" />Live</Badge>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-2xl font-semibold tracking-tight">
+                {money(totalBilled)}
+                <span className="text-muted-foreground ml-1.5 text-[10px] font-normal">incl. GST</span>
+              </p>
+              <div className="bg-muted flex h-2 w-full overflow-hidden">
+                <span className="bg-primary h-full" style={{ width: barWidth(totalPaid) }} />
+                <span className="h-full bg-amber-400" style={{ width: barWidth(pending) }} />
+                <span className="h-full bg-rose-400" style={{ width: barWidth(overdue) }} />
+              </div>
+              <div className="space-y-2 pt-1">
+                <CashRow label="Paid" amount={totalPaid} count={paidCount} dot="bg-primary" />
+                <CashRow label="Pending" amount={pending} count={pendingCount} dot="bg-amber-400" />
+                <CashRow label="Overdue" amount={overdue} count={overdueCount} dot="bg-rose-400" />
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between gap-2">
+              <div>
+                <CardTitle>Invoice tips</CardTitle>
+                <CardDescription>A few easy ways to stay on top</CardDescription>
+              </div>
+              <Clock className="text-muted-foreground size-4" />
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <TipRow icon={FileText} title="Make the next step obvious" description="Share the invoice page with your client." />
+              <TipRow icon={Bell} title="Follow up when ready" description="Open a prepared message; you choose when to send." />
+            </CardContent>
+          </Card>
+        </div>
+        <Card className="mt-3 overflow-hidden py-0">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 border-b py-3">
+            <div>
+              <CardTitle>Recent invoices</CardTitle>
+              <CardDescription>Latest activity in your workspace</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => nav("invoices")}>
+              All invoices <ChevronRight />
+            </Button>
+          </CardHeader>
+          <InvoiceTable list={invoices} limit={5} empty="Nothing here yet. Create an invoice and it will show up here." />
+        </Card>
         <VideoPlaceholder />
       </>
+    );
+  }
+
+  function VideoPlaceholder() {
+    return (
+      <Card className="bg-muted/30 mt-3 border-dashed py-0">
+        <CardContent className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+          <span className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-full">
+            <ChevronRight className="size-4" />
+          </span>
+          <p className="text-xs font-semibold">Your dashboard walkthrough goes here</p>
+          <p className="text-muted-foreground max-w-sm text-[10px]">
+            Your YouTube tutorial can go right here. Add the video embed when it is ready.
+          </p>
+        </CardContent>
+      </Card>
     );
   }
 
   function InvoicesView() {
     return (
       <>
-        <Heading
-          eyebrow="Everything in one place"
-          title="Invoices"
-          description="Create, share and keep an eye on what's been paid."
-        >
-          <Action onClick={exportReport}>
-            <Icon name="download" /> Export CSV
-          </Action>
-          <Action primary onClick={() => openInvoiceModal(null)}>
-            <Icon name="plus" /> New invoice
-          </Action>
-        </Heading>
-        <WorkspaceBanner />
-        <Stats />
-        <div className="search-toolbar">
-          <input
-            className="input search-input"
-            aria-label="Search invoices"
-            placeholder="Search invoices or clients…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <select
-            className="filter-control"
-            aria-label="Filter invoice status"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          >
-            {["All", ...invoiceStatuses].map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
-          <span className="right-push" />
-          <span className="muted" style={{ fontSize: 10 }}>
-            {visibleInvoices.length} invoices
-          </span>
+        <PageHeading eyebrow="Everything in one place" title="Invoices" description="Create, share and keep an eye on what has been paid.">
+          <Button variant="outline" size="sm" onClick={exportReport}>
+            <Download /> Export CSV
+          </Button>
+          <Button size="sm" onClick={() => openInvoiceModal(null)}>
+            <Plus /> New invoice
+          </Button>
+        </PageHeading>
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+            <Input
+              aria-label="Search invoices"
+              placeholder="Search invoices or clients"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="pl-8"
+            />
+          </div>
+          <Select items={[{ label: "All statuses", value: "All" }, ...statusOptions]} value={filter} onValueChange={(value) => setFilter(value ?? "All")}>
+            <SelectTrigger className="w-full sm:w-[140px]" aria-label="Filter invoice status">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="All">All statuses</SelectItem>
+              {statusOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="text-muted-foreground text-[10px] sm:ml-auto">{visibleInvoices.length} invoices</span>
         </div>
-        <TablePanel list={visibleInvoices} title="All invoices" />
-        <div className="success-note" style={{ marginTop: 12 }}>
+        <Card className="overflow-hidden py-0">
+          <InvoiceTable list={visibleInvoices} empty="No invoices match this search." />
+        </Card>
+        <p className="text-muted-foreground mt-3 text-[10px]">
           Invoices are saved to your account. Payment confirmation is not connected to a payment provider yet.
-        </div>
+        </p>
       </>
     );
   }
 
+
   function ClientsView() {
-    const removeClient = async (client: Client) => {
-      if (!window.confirm("Delete " + client.name + " from your clients? Existing invoices will be kept.")) return;
-      try {
-        await request("/api/clients/" + encodeURIComponent(client.id), { method: "DELETE" });
-        await reload();
-        notify(client.name + " removed. Existing invoices are unchanged.");
-      } catch (error) {
-        notify(errorMessage(error));
-      }
-    };
     return (
       <>
-        <Heading
-          eyebrow="People you work with"
-          title="Clients"
-          description="Keep useful client details and billing history close by."
-        >
-          <Action primary onClick={() => openClientModal(null)}>
-            <Icon name="plus" /> Add client
-          </Action>
-        </Heading>
-        <WorkspaceBanner />
-        <div className="search-toolbar">
-          <input
-            className="input search-input"
+        <PageHeading eyebrow="Your people" title="Clients" description="Keep every contact, invoice count and billed total together.">
+          <Button size="sm" onClick={() => openClientModal(null)}>
+            <Plus /> Add client
+          </Button>
+        </PageHeading>
+        <div className="relative mb-3 w-full sm:max-w-xs">
+          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+          <Input
             aria-label="Search clients"
-            placeholder="Search clients…"
+            placeholder="Search clients"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            className="pl-8"
           />
-          <span className="right-push" />
-          <span className="muted" style={{ fontSize: 10 }}>
-            {visibleClients.length} clients
-          </span>
         </div>
-        <div className="clients-grid">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visibleClients.map((client) => (
-            <article className="client-card card" key={client.id}>
-              <div className="client-top">
-                <span className="client-square">{initials(client.name)}</span>
-                <div>
-                  <strong>{client.name}</strong>
-                  <small>{client.company}</small>
-              {client.phone && <small>{client.phone}</small>}
+            <Card key={client.id}>
+              <CardContent className="space-y-3">
+                <div className="flex items-start gap-2">
+                  <span className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center text-[10px] font-semibold">
+                    {initials(client.name)}
+                  </span>
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <p className="truncate text-xs font-semibold">{client.name}</p>
+                    <p className="text-muted-foreground truncate text-[10px]">{client.company || "No company"}</p>
+                    <p className="text-muted-foreground truncate text-[10px]">{client.phone || client.email || "No contact details"}</p>
+                  </div>
+                  <div className="flex shrink-0">
+                    <Button size="icon-sm" variant="ghost" aria-label={"Edit " + client.name} title="Edit" onClick={() => openClientModal(client.id)}>
+                      <Pencil />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={"Delete " + client.name} title="Delete" className="text-destructive hover:bg-destructive/10" onClick={() => void deleteClient(client)}>
+                      <Trash2 />
+                    </Button>
+                  </div>
                 </div>
-                <div className="row-actions" style={{ marginLeft: "auto" }}>
-                  <button className="text-link" onClick={() => openClientModal(client.id)}>
-                    Edit
-                  </button>
-                  <button className="text-link danger-link" onClick={() => void removeClient(client)}>
-                    Delete
-                  </button>
+                <div className="grid grid-cols-2 gap-2 border-t pt-3">
+                  <div>
+                    <p className="text-muted-foreground text-[10px]">Total billed</p>
+                    <p className="text-xs font-semibold">{money(client.billed)}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground text-[10px]">Invoices</p>
+                    <p className="text-xs font-semibold">{client.invoices}</p>
+                  </div>
                 </div>
-              </div>
-              <div className="client-stats">
-                <span>
-                  Total billed
-                  <strong>{money(client.billed)}</strong>
-                </span>
-                <span>
-                  Invoices
-                  <strong>{client.invoices}</strong>
-                </span>
-              </div>
-              <a
-                className="text-link"
-                href={client.email ? "mailto:" + encodeURIComponent(client.email) : "tel:" + client.phone}
-                style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 11 }}
-              >
-                Contact <Icon name="arrow" />
-              </a>
-            </article>
+                <a
+                  className="text-primary inline-flex items-center gap-1 text-[10px] font-medium hover:underline"
+                  href={client.email ? "mailto:" + encodeURIComponent(client.email) : client.phone ? "tel:" + client.phone : "#"}
+                >
+                  <Mail className="size-3" /> Contact
+                </a>
+              </CardContent>
+            </Card>
           ))}
-          {visibleClients.length === 0 && <div className="empty-state">No matching clients found.</div>}
+          {visibleClients.length === 0 && (
+            <Card className="sm:col-span-2 xl:col-span-3">
+              <EmptyState>No matching clients found.</EmptyState>
+            </Card>
+          )}
         </div>
       </>
     );
@@ -844,10 +1100,7 @@ export default function DashboardWorkspace({
       const previous = settings;
       setSettings({ ...settings, remindersEnabled: next });
       try {
-        await request("/api/settings", {
-          method: "PUT",
-          body: JSON.stringify({ ...settings, remindersEnabled: next }),
-        });
+        await request("/api/settings", { method: "PUT", body: JSON.stringify({ ...settings, remindersEnabled: next }) });
         notify("Reminder preferences saved.");
       } catch (error) {
         setSettings(previous);
@@ -856,119 +1109,113 @@ export default function DashboardWorkspace({
     };
     return (
       <>
-        <Heading
-          eyebrow="An easy, friendly follow-up"
-          title="Payment reminders"
-          description="Choose who to contact and start a message when it suits you."
-        >
-          <Action
-            primary
+        <PageHeading eyebrow="An easy, friendly follow-up" title="Payment reminders" description="Choose who to contact and start a message when it suits you.">
+          <Button
+            size="sm"
             onClick={() => {
               if (!needsFollowup.length) return notify("There are no unpaid invoices to remind.");
               notify("Choose a client below to open a WhatsApp reminder draft.");
               document.getElementById("follow-up-list")?.scrollIntoView({ behavior: "smooth" });
             }}
           >
-            <Icon name="send" /> Review reminders
-          </Action>
-        </Heading>
-        <WorkspaceBanner />
-        <div className="reminder-cards">
-          <article className="reminder-card card">
-            <div className="stat-label">
-              Overdue
-              <span className="stat-symbol rose">
-                <Icon name="clock" />
-              </span>
-            </div>
-            <div className="stat-value">{invoices.filter((item) => item.status === "Overdue").length}</div>
-            <p>{money(overdue)} in overdue invoices</p>
-          </article>
-          <article className="reminder-card card">
-            <div className="stat-label">
-              Pending
-              <span className="stat-symbol amber">
-                <Icon name="clock" />
-              </span>
-            </div>
-            <div className="stat-value">{invoices.filter((item) => item.status === "Pending").length}</div>
-            <p>{money(pending)} waiting on payment</p>
-          </article>
-          <article className="reminder-card card">
-            <div className="stat-label">
-              Automatic reminders
-              <span className="stat-symbol blue">
-                <Icon name="bell" />
-              </span>
-            </div>
-            <div className="stat-value" style={{ fontSize: 16 }}>
-              {settings.remindersEnabled ? "Preview" : "Off"}
-            </div>
-            <p>Sending needs an email or messaging provider.</p>
-          </article>
-        </div>
-        <section className="panel panel-pad" style={{ marginBottom: 12 }}>
-          <div className="panel-heading">
-            <div>
-              <strong>Reminder preferences</strong>
-              <p>Suggestions only. Messages do not send automatically.</p>
-            </div>
-            <button
-              className={"toggle " + (settings.remindersEnabled ? "on" : "")}
-              aria-label="Toggle reminder preview"
-              aria-pressed={settings.remindersEnabled}
-              onClick={() => void toggleReminders()}
-            />
-          </div>
-          <div className="setting-row">
-            <div>
-              <strong>Suggested first follow-up</strong>
-              <p>A friendly message a few days after the due date.</p>
-            </div>
-            <span className="muted" style={{ fontSize: 9 }}>Preview</span>
-          </div>
-          <div className="setting-row">
-            <div>
-              <strong>Suggested second follow-up</strong>
-              <p>Keep it personal and confirm your preferred payment details.</p>
-            </div>
-            <span className="muted" style={{ fontSize: 9 }}>Preview</span>
-          </div>
-        </section>
-        <div id="follow-up-list">
-          <TablePanel list={needsFollowup} title="Invoices to review" />
-        </div>
-        <section className="panel panel-pad" style={{ marginTop: 12 }}>
-          <div className="panel-heading">
-            <div>
-              <strong>Start a WhatsApp reminder</strong>
-              <p>Opening WhatsApp will fill in a draft. Review it and press Send there yourself.</p>
-            </div>
-          </div>
-          <div className="activity-list">
-            {needsFollowup.map((invoice) => (
-              <div className="activity-row" key={invoice.id}>
-                <span className="activity-icon">
-                  <Icon name="bell" />
-                </span>
-                <div style={{ flex: 1 }}>
-                  <strong>
-                    {invoice.client} · {money(invoiceTotal(invoice))}
-                  </strong>
-                  <p>
-                    {invoice.number} · due {niceDate(invoice.due)}
-                  </p>
-                </div>
-                <button className="button small" onClick={() => sendReminder(invoice)}>
-                  <Icon name="send" /> Open WhatsApp
-                </button>
+            <Send /> Review reminders
+          </Button>
+        </PageHeading>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Card className="gap-2">
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <p className="text-muted-foreground text-[11px] font-medium">Overdue</p>
+                <span className="flex size-6 items-center justify-center bg-rose-100 text-rose-700"><Clock className="size-3.5" /></span>
               </div>
-            ))}
-          </div>
-        </section>
+              <p className="mt-2 text-lg font-semibold">{overdueCount}</p>
+              <p className="text-muted-foreground text-[10px]">{money(overdue)} in overdue invoices</p>
+            </CardContent>
+          </Card>
+          <Card className="gap-2">
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <p className="text-muted-foreground text-[11px] font-medium">Pending</p>
+                <span className="flex size-6 items-center justify-center bg-amber-100 text-amber-700"><Clock className="size-3.5" /></span>
+              </div>
+              <p className="mt-2 text-lg font-semibold">{invoices.filter((item) => item.status === "Pending").length}</p>
+              <p className="text-muted-foreground text-[10px]">{money(pending)} waiting on payment</p>
+            </CardContent>
+          </Card>
+          <Card className="gap-2">
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <p className="text-muted-foreground text-[11px] font-medium">Automatic reminders</p>
+                <span className="flex size-6 items-center justify-center bg-sky-100 text-sky-700"><Bell className="size-3.5" /></span>
+              </div>
+              <p className="mt-2 text-lg font-semibold">{settings.remindersEnabled ? "Preview" : "Off"}</p>
+              <p className="text-muted-foreground text-[10px]">Sending needs an email or messaging provider.</p>
+            </CardContent>
+          </Card>
+        </div>
+        <Card className="mt-3">
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold">Reminder preferences</p>
+                <p className="text-muted-foreground text-[10px]">Suggestions only. Messages do not send automatically.</p>
+              </div>
+              <Switch checked={settings.remindersEnabled} onCheckedChange={() => void toggleReminders()} aria-label="Toggle reminder preview" />
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium">Suggested first follow-up</p>
+                <p className="text-muted-foreground text-[10px]">A friendly message a few days after the due date.</p>
+              </div>
+              <Badge variant="outline">Preview</Badge>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium">Suggested second follow-up</p>
+                <p className="text-muted-foreground text-[10px]">Keep it personal and confirm your preferred payment details.</p>
+              </div>
+              <Badge variant="outline">Preview</Badge>
+            </div>
+          </CardContent>
+        </Card>
+        <div id="follow-up-list" className="mt-3">
+          <Card className="overflow-hidden py-0">
+            <CardHeader className="border-b py-3">
+              <CardTitle>Invoices to review</CardTitle>
+              <CardDescription>Pending and overdue invoices in your workspace</CardDescription>
+            </CardHeader>
+            <InvoiceTable list={needsFollowup} empty="No unpaid invoices right now." />
+          </Card>
+        </div>
+        <Card className="mt-3">
+          <CardHeader>
+            <CardTitle>Start a WhatsApp reminder</CardTitle>
+            <CardDescription>Opening WhatsApp will fill in a draft. Review it and press Send there yourself.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {needsFollowup.length === 0 ? (
+              <p className="text-muted-foreground text-xs">All caught up. Nothing to follow up on right now.</p>
+            ) : (
+              needsFollowup.map((invoice) => (
+                <div key={invoice.id} className="flex flex-wrap items-center gap-2 border p-2.5">
+                  <span className="flex size-7 shrink-0 items-center justify-center bg-primary/10 text-primary"><Phone className="size-3.5" /></span>
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <p className="truncate text-xs font-medium">{invoice.client} · {money(invoiceTotal(invoice))}</p>
+                    <p className="text-muted-foreground text-[10px]">{invoice.number} · due {niceDate(invoice.due)}</p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => sendReminder(invoice)}>
+                    <Send /> Open WhatsApp
+                  </Button>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
       </>
     );
   }
+
 
   function ReportsView() {
     const today = new Date().toISOString().slice(0, 10);
@@ -989,90 +1236,95 @@ export default function DashboardWorkspace({
     );
     const maxMonthlyPaid = Math.max(...monthlyPaid, 1);
     const maxStatusAmount = Math.max(totalPaid, pending, overdue, 1);
+    const statusRows = [
+      { name: "Paid", amount: totalPaid, color: "bg-primary" },
+      { name: "Pending", amount: pending, color: "bg-amber-400" },
+      { name: "Overdue", amount: overdue, color: "bg-rose-400" },
+    ];
     return (
       <>
-        <Heading eyebrow="A clearer picture" title="Reports" description="Useful snapshots calculated from your saved invoices.">
-          <Action onClick={exportReport}>
-            <Icon name="download" /> Download CSV
-          </Action>
-        </Heading>
-        <WorkspaceBanner />
-        <Stats />
-        <div className="preferences-grid">
-          <section className="panel preference-panel">
-            <h2>Invoices by status</h2>
-            <p>Totals in your current workspace.</p>
-            <div className="report-bars">
-              {[
-                ["Paid", totalPaid],
-                ["Pending", pending],
-                ["Overdue", overdue],
-              ].map(([name, amount]) => (
-                <div className="report-row" key={String(name)}>
-                  <span>{name}</span>
-                  <div className="bar-track">
-                    <span
-                      style={{
-                        width:
-                          (Number(amount) ? Math.max((Number(amount) / maxStatusAmount) * 100, 4) : 0) + "%",
-                      }}
-                    />
+        <PageHeading eyebrow="A clearer picture" title="Reports" description="Useful snapshots calculated from your saved invoices.">
+          <Button variant="outline" size="sm" onClick={exportReport}>
+            <Download /> Download CSV
+          </Button>
+        </PageHeading>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Total collected" value={money(totalPaid)} caption="Paid invoices, all time" icon={TrendingUp} tone="green" />
+          <StatCard label="Pending payments" value={money(pending)} caption="Invoices awaiting payment" icon={Clock} tone="amber" />
+          <StatCard label="Overdue" value={money(overdue)} caption={overdueCount + " invoices to follow up"} icon={Bell} tone="rose" />
+          <StatCard label="Total invoiced" value={money(totalBilled)} caption="Excluding drafts" icon={FileText} tone="blue" />
+        </div>
+        <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Invoices by status</CardTitle>
+              <CardDescription>Totals in your current workspace.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {statusRows.map((row) => (
+                <div key={row.name} className="flex items-center gap-2">
+                  <span className="text-muted-foreground w-16 text-[10px]">{row.name}</span>
+                  <div className="bg-muted h-1.5 flex-1 overflow-hidden">
+                    <div className={cn("h-full", row.color)} style={{ width: (row.amount ? Math.max((row.amount / maxStatusAmount) * 100, 4) : 0) + "%" }} />
                   </div>
-                  <strong>{money(Number(amount))}</strong>
+                  <span className="w-20 text-right text-[10px] font-semibold">{money(row.amount)}</span>
                 </div>
               ))}
-            </div>
-            <p style={{ marginTop: 14 }}>
-              These figures reflect your saved invoices, not reconciled bank or payment-processor records.
-            </p>
-          </section>
-          <section className="panel preference-panel">
-            <h2>Recent invoices</h2>
-            <p>Latest invoices in your workspace.</p>
-            <div className="activity-list">
+              <p className="text-muted-foreground pt-1 text-[10px]">
+                These figures reflect your saved invoices, not reconciled bank or payment-processor records.
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent invoices</CardTitle>
+              <CardDescription>Latest invoices in your workspace.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
               {invoices.slice(0, 4).map((invoice) => (
-                <div className="activity-row" key={invoice.id}>
-                  <span className="activity-icon">
-                    <Icon name="file" />
-                  </span>
-                  <div style={{ flex: 1 }}>
-                    <strong>{invoice.client}</strong>
-                    <p>
-                      {invoice.number} · {niceDate(invoice.date)}
-                    </p>
+                <div key={invoice.id} className="flex items-center gap-2 border-b pb-2 last:border-0 last:pb-0">
+                  <span className="bg-primary/10 text-primary flex size-7 items-center justify-center"><FileText className="size-3.5" /></span>
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <p className="truncate text-xs font-medium">{invoice.client}</p>
+                    <p className="text-muted-foreground text-[10px]">{invoice.number} · {niceDate(invoice.date)}</p>
                   </div>
-                  <strong style={{ fontSize: 9 }}>{money(invoiceTotal(invoice))}</strong>
+                  <span className="text-xs font-semibold">{money(invoiceTotal(invoice))}</span>
                 </div>
               ))}
-            </div>
-          </section>
-          <section className="panel preference-panel">
-            <h2>Revenue timeline</h2>
-            <p>Paid totals over the last six months.</p>
-            <div className="report-bars">
+              {invoices.length === 0 && <EmptyState>No invoices yet.</EmptyState>}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Revenue timeline</CardTitle>
+              <CardDescription>Paid totals over the last six months.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
               {months.map((month, index) => (
-                <div className="report-row" key={month.key}>
-                  <span>{month.label}</span>
-                  <div className="bar-track">
-                    <span
-                      style={{
-                        width:
-                          (monthlyPaid[index] ? Math.max((monthlyPaid[index] / maxMonthlyPaid) * 100, 4) : 0) + "%",
-                      }}
+                <div key={month.key} className="flex items-center gap-2">
+                  <span className="text-muted-foreground w-16 text-[10px]">{month.label}</span>
+                  <div className="bg-muted h-1.5 flex-1 overflow-hidden">
+                    <div
+                      className="bg-primary h-full"
+                      style={{ width: (monthlyPaid[index] ? Math.max((monthlyPaid[index] / maxMonthlyPaid) * 100, 4) : 0) + "%" }}
                     />
                   </div>
-                  <strong>{money(monthlyPaid[index])}</strong>
+                  <span className="w-20 text-right text-[10px] font-semibold">{money(monthlyPaid[index])}</span>
                 </div>
               ))}
-            </div>
-          </section>
-          <section className="panel preference-panel">
-            <h2>Download or work offline</h2>
-            <p>Export your invoice list as a CSV file for a quick review.</p>
-            <Action onClick={exportReport}>
-              <Icon name="download" /> Export invoices
-            </Action>
-          </section>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Download or work offline</CardTitle>
+              <CardDescription>Export your invoice list as a CSV file for a quick review.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button variant="outline" size="sm" onClick={exportReport}>
+                <Download /> Export invoices
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </>
     );
@@ -1097,545 +1349,472 @@ export default function DashboardWorkspace({
         setSaving(false);
       }
     };
+
+    const uploadLogo = async (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) return;
+      setUploadingLogo(true);
+      try {
+        const body = new FormData();
+        body.append("logo", file);
+        const data = await request<{ logoUrl: string }>("/api/upload/logo", { method: "POST", body });
+        setSettings((current) => ({ ...current, logoUrl: data.logoUrl }));
+        notify("Business logo uploaded. It will appear on your invoice page.");
+      } catch (error) {
+        notify(errorMessage(error));
+      } finally {
+        setUploadingLogo(false);
+      }
+    };
+
+    const removeLogo = async () => {
+      setUploadingLogo(true);
+      try {
+        await request<{ logoUrl: string }>("/api/upload/logo", { method: "DELETE" });
+        setSettings((current) => ({ ...current, logoUrl: "" }));
+        notify("Business logo removed.");
+      } catch (error) {
+        notify(errorMessage(error));
+      } finally {
+        setUploadingLogo(false);
+      }
+    };
+
     return (
       <form onSubmit={(event) => void saveSettings(event)}>
-        <Heading
-          eyebrow="Make it yours"
-          title="Settings"
-          description="Your business identity, invoice defaults, and payment link preferences."
-        >
-          <button className="button primary small" type="submit" disabled={saving}>
+        <PageHeading eyebrow="Make it yours" title="Settings" description="Your business identity, invoice defaults, and payment preferences.">
+          <Button size="sm" type="submit" disabled={saving}>
             {saving ? "Saving…" : "Save settings"}
-          </button>
-        </Heading>
-        <WorkspaceBanner />
-        <div className="preferences-grid">
-          <section className="panel preference-panel">
-            <h2>Business profile</h2>
-            <p>Saved to your account and printed on your invoices.</p>
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="business-name">Business name</label>
-                <input
-                  id="business-name"
-                  value={settings.name}
-                  onChange={(event) => updateSetting("name", event.target.value)}
-                  required
-                />
+          </Button>
+        </PageHeading>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Business profile</CardTitle>
+              <CardDescription>Saved to your account and printed on your invoices.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-wrap items-center gap-3 border p-3 sm:col-span-2">
+                {settings.logoUrl ? (
+                  <img src={settings.logoUrl} alt="Business logo" className="bg-background h-16 w-16 border object-contain p-1" />
+                ) : (
+                  <span className="bg-muted text-muted-foreground flex h-16 w-16 items-center justify-center border text-[10px]">
+                    No logo
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium">Business logo</p>
+                  <p className="text-muted-foreground text-[10px]">
+                    PNG, JPG or WebP up to 2 MB. Stored in Cloudflare R2 and shown at the top of your public invoice page.
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <label
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "sm" }),
+                        "cursor-pointer",
+                        uploadingLogo && "pointer-events-none opacity-50",
+                      )}
+                    >
+                      <Upload className="size-3.5" />
+                      {uploadingLogo ? "Uploading…" : settings.logoUrl ? "Replace logo" : "Upload logo"}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="sr-only"
+                        onChange={(event) => void uploadLogo(event)}
+                        disabled={uploadingLogo}
+                      />
+                    </label>
+                    {settings.logoUrl && (
+                      <Button type="button" variant="ghost" size="sm" onClick={() => void removeLogo()} disabled={uploadingLogo}>
+                        <Trash2 /> Remove
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div className="field">
-                <label htmlFor="business-email">Business email</label>
-                <input
-                  id="business-email"
-                  type="email"
-                  value={settings.email}
-                  onChange={(event) => updateSetting("email", event.target.value)}
-                />
+              <div className="grid gap-1.5">
+                <Label htmlFor="business-name">Business name</Label>
+                <Input id="business-name" value={settings.name} onChange={(event) => updateSetting("name", event.target.value)} required />
               </div>
-              <div className="field">
-                <label htmlFor="phone">Phone number</label>
-                <input id="phone" value={settings.phone} onChange={(event) => updateSetting("phone", event.target.value)} />
+              <div className="grid gap-1.5">
+                <Label htmlFor="business-email">Business email</Label>
+                <Input id="business-email" type="email" value={settings.email} onChange={(event) => updateSetting("email", event.target.value)} />
               </div>
-              <div className="field">
-                <label htmlFor="gst">GSTIN (optional)</label>
-                <input
-                  id="gst"
-                  value={settings.gstin}
-                  onChange={(event) => updateSetting("gstin", event.target.value)}
-                  placeholder="Enter GSTIN"
-                />
+              <div className="grid gap-1.5">
+                <Label htmlFor="business-phone">Phone number</Label>
+                <Input id="business-phone" type="tel" value={settings.phone} onChange={(event) => updateSetting("phone", event.target.value)} />
               </div>
-              <div className="field span-2">
-                <label htmlFor="address">Business address</label>
-                <input
-                  id="address"
-                  value={settings.address}
-                  onChange={(event) => updateSetting("address", event.target.value)}
-                  placeholder="Your business address"
-                />
+              <div className="grid gap-1.5">
+                <Label htmlFor="business-gst">GSTIN (optional)</Label>
+                <Input id="business-gst" value={settings.gstin} onChange={(event) => updateSetting("gstin", event.target.value)} placeholder="Enter GSTIN" />
               </div>
-            </div>
-          </section>
-          <section className="panel preference-panel">
-            <h2>Invoice defaults</h2>
-            <p>These values prefill future invoice forms.</p>
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="due-days">Payment terms</label>
-                <select
-                  id="due-days"
-                  value={settings.dueDays}
-                  onChange={(event) => updateSetting("dueDays", Number(event.target.value))}
-                >
-                  <option value="7">Due in 7 days</option>
-                  <option value="15">Due in 15 days</option>
-                  <option value="30">Due in 30 days</option>
-                </select>
+              <div className="grid gap-1.5 sm:col-span-2">
+                <Label htmlFor="business-address">Business address</Label>
+                <Input id="business-address" value={settings.address} onChange={(event) => updateSetting("address", event.target.value)} placeholder="Your business address" />
               </div>
-              <div className="field">
-                <label htmlFor="default-tax">Default GST</label>
-                <select
-                  id="default-tax"
-                  value={settings.tax}
-                  onChange={(event) => updateSetting("tax", Number(event.target.value))}
-                >
-                  <option value="0">Non-GST · 0%</option>
-                  <option value="5">GST · 5%</option>
-                  <option value="12">GST · 12%</option>
-                  <option value="18">GST · 18%</option>
-                </select>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Invoice defaults</CardTitle>
+              <CardDescription>These values prefill future invoice forms.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label>Payment terms</Label>
+                <Select items={dueOptions} value={String(settings.dueDays)} onValueChange={(value) => updateSetting("dueDays", Number(value))}>
+                  <SelectTrigger className="h-9 w-full text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {dueOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="field">
-                <label htmlFor="prefix">Invoice prefix</label>
-                <input
-                  id="prefix"
+              <div className="grid gap-1.5">
+                <Label>Default GST</Label>
+                <Select items={taxOptions} value={String(settings.tax)} onValueChange={(value) => updateSetting("tax", Number(value))}>
+                  <SelectTrigger className="h-9 w-full text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {taxOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="invoice-prefix">Invoice prefix</Label>
+                <Input
+                  id="invoice-prefix"
                   value={settings.prefix}
-                  onChange={(event) =>
-                    updateSetting(
-                      "prefix",
-                      event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 10),
-                    )
-                  }
+                  onChange={(event) => updateSetting("prefix", event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 10))}
                 />
               </div>
-              <div className="field">
-                <label htmlFor="upi-id">UPI ID (optional)</label>
-                <input
-                  id="upi-id"
-                  value={settings.upiId}
-                  onChange={(event) => updateSetting("upiId", event.target.value)}
-                  placeholder="yourname@upi"
-                />
+              <div className="grid gap-1.5">
+                <Label htmlFor="upi-id">UPI ID (optional)</Label>
+                <Input id="upi-id" value={settings.upiId} onChange={(event) => updateSetting("upiId", event.target.value)} placeholder="yourname@upi" />
               </div>
-            </div>
-          </section>
-          <section className="panel preference-panel">
-            <h2>Payments &amp; plans</h2>
-            <p>Payment checkout is not configured. No payment will be taken from this workspace.</p>
-            <div className="success-note">
-              Invoices are stored in your account. Connect a payment provider before collecting money.
-            </div>
-            <div className="success-note" style={{ marginTop: 14 }}>
-             Current plan · {plan}
-            </div>
-            <div className="row-actions" style={{ marginTop: 12 }}>
-             <button className="button small" type="button" onClick={() => setModal("upgrade")}>
-             <Icon name="chart" /> See upgrade options
-             </button>
-            </div>
-          </section>
-          <section className="panel preference-panel">
-            <h2>Authentication</h2>
-            <p>You are signed in as {user.email}. Invoice data is stored per account and protected by BetterAuth.</p>
-            <Link className="button small" href="/login">
-              Open sign-in <Icon name="external" />
-            </Link>
-          </section>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Payments and plans</CardTitle>
+              <CardDescription>Your plan, free monthly usage and Razorpay checkout.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="bg-primary/5 border-primary/20 flex items-center justify-between gap-2 border p-2.5">
+                <div>
+                  <p className="text-muted-foreground text-[10px]">Current plan</p>
+                  <p className="text-xs font-semibold">{plan}</p>
+                  <p className="text-muted-foreground text-[10px]">
+                    {plan === "Pro"
+                      ? settings.planExpiresAt
+                        ? "Active till " + shortDate(settings.planExpiresAt)
+                        : "Unlimited invoices"
+                      : billing.used + " of " + billing.freeLimit + " free invoices used this month"}
+                  </p>
+                </div>
+                <Badge variant={plan === "Pro" ? "success" : "muted"}>{plan}</Badge>
+              </div>
+              <p className="text-muted-foreground text-[10px]">
+                Pro is {money(billing.price)} for 30 days with unlimited invoices. Pay securely with UPI, cards or
+                netbanking through Razorpay.
+              </p>
+              {!billing.configured && (
+                <p className="text-destructive text-[10px]">
+                  Razorpay keys are missing on the server. Add RAZORPAY_TEST_KEY_ID and RAZORPAY_TEST_KEY_SECRET (or the
+                  live keys) as Worker secrets to enable checkout.
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" type="button" onClick={() => setModal("upgrade")}>
+                  <CreditCard /> {plan === "Pro" ? "Extend Pro" : "Upgrade to Pro"}
+                </Button>
+                <Button variant="outline" size="sm" type="button" onClick={() => setModal("upgrade")}>
+                  <Crown /> View plans
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Authentication</CardTitle>
+              <CardDescription>You are signed in as {user.email}. Invoice data is stored per account and protected by BetterAuth.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link className={cn(buttonVariants({ variant: "outline", size: "sm" }))} href="/login">
+                Open sign-in <ExternalLink />
+              </Link>
+            </CardContent>
+          </Card>
         </div>
       </form>
     );
   }
 
-  const today = new Date().toISOString().slice(0, 10);
-  const defaultDue = new Date(Date.now() + settings.dueDays * 86400000).toISOString().slice(0, 10);
-  const activeInvoice = editingInvoice ? invoices.find((invoice) => invoice.id === editingInvoice) : undefined;
-  const activeClient = editingClient ? clients.find((client) => client.id === editingClient) : undefined;
-  const currentView = {
-    overview: DashboardView(),
-    invoices: InvoicesView(),
-    clients: ClientsView(),
-    reminders: RemindersView(),
-    reports: ReportsView(),
-    settings: SettingsView(),
-  }[page];
 
-  return (
-    <div className="dash-shell">
-      <div className={"sidebar-overlay " + (sidebarOpen ? "show" : "")} onClick={() => setSidebarOpen(false)} />
-      <aside className={"sidebar " + (sidebarOpen ? "open" : "")}>
-        <Link className="brand sidebar-brand" href="/">
-          <img src="/logo-mark.png" alt="" />
-          <span>
-            billora<span>.</span>
-          </span>
-        </Link>
-        <div className="workspace-chip">
-          <span className="workspace-monogram">{initials(settings.name || "Workspace").slice(0, 1)}</span>
-          <span>
-            <strong>{settings.name || "Your business"}</strong>
-            <small>Workspace</small>
-          </span>
-        </div>
-        <div className="nav-label">Workspace</div>
-        <nav aria-label="Dashboard navigation">
-          {(
-            [
-              ["overview", "grid", "Overview"],
-              ["invoices", "file", "Invoices"],
-              ["clients", "users", "Clients"],
-              ["reminders", "bell", "Reminders"],
-              ["reports", "chart", "Reports"],
-              ["settings", "settings", "Settings"],
-            ] as const
-          ).map(([key, icon, title]) => (
-            <button
-              key={key}
-              className={"nav-link " + (page === key ? "active" : "")}
-              onClick={() => nav(key)}
-              aria-current={page === key ? "page" : undefined}
-            >
-              <Icon name={icon} />
-              {title}
-              {key === "invoices" && <span className="nav-badge">{invoices.length}</span>}
-              {key === "reminders" && overdue > 0 && (
-                <span className="nav-badge">{invoices.filter((item) => item.status === "Overdue").length}</span>
-              )}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="quota-card">
-            <div className="quota-top">
-              <span>Your workspace</span>
-              <span>{invoices.length} invoices</span>
-            </div>
-            <p>{clients.length} clients · saved to your account</p>
-            <div className="quota-track">
-              <span style={{ width: Math.min((invoices.length / 10) * 100, 100) + "%" }} />
-            </div>
-            <button className="button small" style={{ width: "100%", justifyContent: "center", marginTop: 10 }} type="button" onClick={() => setModal("upgrade")}>
-             <Icon name="chart" /> Upgrade plan
-            </button>
-          </div>
-          <div className="profile-chip">
-            <span className="profile-avatar">{initials(user.name)}</span>
-            <span>
-              <strong>{user.name}</strong>
-              <small>{user.email}</small>
-            </span>
-          </div>
-          <button className="text-link" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </div>
-      </aside>
-      <main className="dash-main">
-        <header className="dash-topbar">
-          <button className="mobile-menu" aria-label="Open dashboard navigation" onClick={() => setSidebarOpen(true)}>
-            <Icon name="menu" />
-          </button>
-          <div className="breadcrumbs">
-            Workspace <span style={{ margin: "0 7px", color: "#cbd2cc" }}>/</span> <strong>{pageNames[page]}</strong>
-          </div>
-          <span className="top-spacer" />
-          <label className="search-field">
-            <Icon name="search" />
-            <input
-              aria-label="Search invoices or clients"
-              placeholder="Search invoices or clients"
-              value={query}
-              onChange={(event) => searchDashboard(event.target.value)}
+  function InvoiceForm() {
+    const lastAutoFill = useRef<{ email: string; phone: string } | null>(null);
+
+    const selectClient = (event: ChangeEvent<HTMLInputElement>) => {
+      const value = event.currentTarget.value.trim().toLowerCase();
+      const match = clients.find((client) => client.name.trim().toLowerCase() === value) ?? null;
+      const emailInput = document.getElementById("invoice-email") as HTMLInputElement | null;
+      const phoneInput = document.getElementById("invoice-phone") as HTMLInputElement | null;
+      if (!emailInput || !phoneInput) return;
+      if (match) {
+        emailInput.value = match.email;
+        phoneInput.value = match.phone;
+        lastAutoFill.current = { email: match.email, phone: match.phone };
+        return;
+      }
+      const previous = lastAutoFill.current;
+      if (previous) {
+        if (emailInput.value === previous.email) emailInput.value = "";
+        if (phoneInput.value === previous.phone) phoneInput.value = "";
+        lastAutoFill.current = null;
+      }
+    };
+
+    return (
+      <form key={editingInvoice ?? "new-invoice"} onSubmit={(event) => void submitInvoice(event)} className="flex min-h-0 flex-1 flex-col">
+        <div className="grid gap-3 overflow-y-auto px-4 py-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-client">Client name</Label>
+            <Input
+              id="invoice-client"
+              name="client"
+              list="invoice-client-options"
+              defaultValue={activeInvoice?.client || ""}
+              autoComplete="off"
+              onChange={selectClient}
+              required
+              placeholder="e.g. Aditi Sharma"
+              className="h-9 text-sm"
             />
-          </label>
-          <button className="button small" aria-label="Reminders" onClick={() => nav("reminders")}>
-            <Icon name="bell" />
-          </button>
-        </header>
-        <div className="content">{currentView}</div>
-      </main>
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
+            <datalist id="invoice-client-options">
+              {clients.map((client) => (
+                <option key={client.id} value={client.name}>
+                  {client.company || client.email || client.phone}
+                </option>
+              ))}
+            </datalist>
+            <p className="text-muted-foreground text-[10px]">
+              Saved clients appear as suggestions — selecting one fills the email and phone automatically.
+            </p>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-email">Client email</Label>
+            <Input
+              id="invoice-email"
+              name="email"
+              type="email"
+              defaultValue={activeInvoice?.email || clients.find((client) => client.name === activeInvoice?.client)?.email || ""}
+              placeholder="client@example.com"
+              className="h-9 text-sm"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-phone">Client phone</Label>
+            <Input
+              id="invoice-phone"
+              name="phone"
+              type="tel"
+              defaultValue={activeInvoice?.phone || clients.find((client) => client.name === activeInvoice?.client)?.phone || ""}
+              placeholder="+91 98765 43210"
+              className="h-9 text-sm"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-date">Invoice date</Label>
+            <Input id="invoice-date" name="date" type="date" defaultValue={activeInvoice?.date || today} required className="h-9 text-sm" />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-due">Due date</Label>
+            <Input id="invoice-due" name="due" type="date" defaultValue={activeInvoice?.due || defaultDue} required className="h-9 text-sm" />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="invoice-amount">Subtotal (₹)</Label>
+            <Input
+              id="invoice-amount"
+              name="amount"
+              type="number"
+              min="1"
+              step="1"
+              defaultValue={activeInvoice?.amount ?? ""}
+              required
+              placeholder="25000"
+              className="h-9 text-sm"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label>GST rate</Label>
+            <Select name="tax" items={taxOptions} defaultValue={String(activeInvoice?.tax ?? settings.tax)}>
+              <SelectTrigger className="h-9 w-full text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {taxOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <Label>Status</Label>
+            <Select name="status" items={statusOptions} defaultValue={activeInvoice?.status ?? "Pending"}>
+              <SelectTrigger className="w-full" aria-label="Invoice status"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {statusOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-muted-foreground text-[10px]">Pick Paid to save a fully paid invoice right away.</p>
+          </div>
+          <div className="grid gap-1.5 sm:col-span-2">
+            <Label htmlFor="invoice-description">Service or item</Label>
+            <Input
+              id="invoice-description"
+              name="description"
+              defaultValue={activeInvoice?.description || ""}
+              required
+              placeholder="e.g. Website design"
+              className="h-9 text-sm"
+            />
+          </div>
         </div>
-      )}
-      {modal && (
-        <div
-          className="modal-overlay"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setModal(null);
-          }}
-        >
-          <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-            <div className="modal-head">
-              <h2 id="modal-title">
-                {modal === "invoice"
-                  ? activeInvoice
-                    ? "Edit invoice"
-                    : "Create an invoice"
-                  : modal === "upgrade"
-                  ? "Upgrade your plan"
-                  : activeClient
-                    ? "Edit client"
-                    : "Add a client"}
-              </h2>
-              <button
-                className="close-button"
-                onClick={() => {
-                  setModal(null);
-                  setEditingInvoice(null);
-                  setEditingClient(null);
-                }}
-                aria-label="Close"
-              >
-                ×
-              </button>
+        <DialogFooter>
+          <Button type="button" variant="outline" size="sm" onClick={closeModal} disabled={saving}>Cancel</Button>
+          <Button type="submit" size="sm" disabled={saving}>
+            <Check /> {saving ? "Saving…" : activeInvoice ? "Save changes" : "Create invoice"}
+          </Button>
+        </DialogFooter>
+      </form>
+    );
+  }
+
+  function ClientForm() {
+    return (
+      <form key={editingClient ?? "new-client"} onSubmit={(event) => void submitClient(event)} className="flex min-h-0 flex-1 flex-col">
+        <div className="grid gap-3 overflow-y-auto px-4 py-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="client-name">Client name</Label>
+            <Input id="client-name" name="name" defaultValue={activeClient?.name || ""} required placeholder="e.g. Aditi Sharma" />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="client-company">Company</Label>
+            <Input id="client-company" name="company" defaultValue={activeClient?.company || ""} placeholder="Business name" />
+          </div>
+          <div className="grid gap-1.5 sm:col-span-2">
+            <Label htmlFor="client-email">Email</Label>
+            <Input id="client-email" name="email" type="email" defaultValue={activeClient?.email || ""} placeholder="hello@example.com" />
+          </div>
+          <div className="grid gap-1.5 sm:col-span-2">
+            <Label htmlFor="client-phone">Phone</Label>
+            <Input id="client-phone" name="phone" type="tel" defaultValue={activeClient?.phone || ""} placeholder="+91 98765 43210" />
+          </div>
+          <p className="text-muted-foreground text-[10px] sm:col-span-2">Email and phone are both optional. Add one, both, or neither.</p>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" size="sm" onClick={closeModal} disabled={saving}>Cancel</Button>
+          <Button type="submit" size="sm" disabled={saving}>
+            {activeClient ? <Check /> : <Plus />} {saving ? "Saving…" : activeClient ? "Save changes" : "Add client"}
+          </Button>
+        </DialogFooter>
+      </form>
+    );
+  }
+
+  function UpgradePanel() {
+    const remaining = billing.remaining;
+    return (
+      <>
+        <div className="grid gap-3 overflow-y-auto px-4 py-4 sm:grid-cols-2">
+          <div className={cn("border p-3", plan === "Free" ? "border-primary bg-primary/5" : "bg-background")}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="bg-muted flex size-7 items-center justify-center text-[10px] font-semibold">F</span>
+              {plan === "Free" && <Badge variant="outline">Current</Badge>}
             </div>
-            {modal === "invoice" ? (
-              <form onSubmit={(event) => void submitInvoice(event)}>
-                <div className="modal-body">
-                  <div className="demo-note" style={{ marginBottom: 14 }}>
-                    {activeInvoice
-                      ? "Changes are saved to your account."
-                      : "This creates an invoice and saves it to your account."}
-                  </div>
-                  <div className="form-grid">
-                    <div className="field">
-                      <label htmlFor="invoice-client">Client name</label>
-                      <input
-                        id="invoice-client"
-                        name="client"
-                        list="client-options"
-                        defaultValue={activeInvoice?.client || ""}
-                        required
-                        placeholder="e.g. Aditi Sharma"
-                      />
-                      <datalist id="client-options">
-                        {clients.map((client) => (
-                          <option key={client.id} value={client.name} />
-                        ))}
-                      </datalist>
-                    </div>
-                    <div className="field">
-                      <label htmlFor="invoice-email">Client email</label>
-                      <input
-                        id="invoice-email"
-                        name="email"
-                        type="email"
-                        defaultValue={
-                          activeInvoice?.email ||
-                          clients.find((client) => client.name === activeInvoice?.client)?.email ||
-                          ""
-                        }
-                        placeholder="client@example.com"
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="invoice-phone">Client phone</label>
-                      <input
-                        id="invoice-phone"
-                        name="phone"
-                        type="tel"
-                        defaultValue={
-                          activeInvoice?.phone ||
-                          clients.find((client) => client.name === activeInvoice?.client)?.phone ||
-                          ""
-                        }
-                        placeholder="+91 98765 43210"
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="invoice-date">Invoice date</label>
-                      <input
-                        id="invoice-date"
-                        name="date"
-                        type="date"
-                        defaultValue={activeInvoice?.date || today}
-                        required
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="invoice-due">Due date</label>
-                      <input
-                        id="invoice-due"
-                        name="due"
-                        type="date"
-                        defaultValue={activeInvoice?.due || defaultDue}
-                        required
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="invoice-amount">Subtotal (₹)</label>
-                      <input
-                        id="invoice-amount"
-                        name="amount"
-                        type="number"
-                        min="1"
-                        step="1"
-                        defaultValue={activeInvoice?.amount ?? ""}
-                        required
-                        placeholder="25000"
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="invoice-tax">GST rate</label>
-                      <select id="invoice-tax" name="tax" defaultValue={activeInvoice?.tax ?? settings.tax}>
-                        <option value="0">Non-GST · 0%</option>
-                        <option value="5">GST · 5%</option>
-                        <option value="12">GST · 12%</option>
-                        <option value="18">GST · 18%</option>
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label htmlFor="invoice-status">Status</label>
-                      <select
-                        id="invoice-status"
-                        name="status"
-                        defaultValue={activeInvoice?.status ?? "Pending"}
-                      >
-                      {invoiceStatuses.map((status) => (
-                      <option key={status}>{status}</option>
-                      ))}
-                      </select>
-                    </div>
-                    <div className="field span-2">
-                      <label htmlFor="invoice-description">Service or item</label>
-                      <input
-                        id="invoice-description"
-                        name="description"
-                        defaultValue={activeInvoice?.description || ""}
-                        required
-                        placeholder="e.g. Website design"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="modal-foot">
-                  <button
-                    className="button small"
-                    type="button"
-                    onClick={() => {
-                      setModal(null);
-                      setEditingInvoice(null);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button className="button primary small" type="submit" disabled={saving}>
-                    <Icon name={activeInvoice ? "check" : "plus"} />{" "}
-                    {saving ? "Saving…" : activeInvoice ? "Save changes" : "Create invoice"}
-                  </button>
-                </div>
-              </form>
-            ) : modal === "client" ? (
-              <form onSubmit={(event) => void submitClient(event)}>
-                <div className="modal-body">
-                  <div className="demo-note" style={{ marginBottom: 14 }}>
-                    Client details are saved to your account and used to prefill invoices.
-                  </div>
-                  <div className="form-grid">
-                    <div className="field">
-                      <label htmlFor="client-name">Client name</label>
-                      <input
-                        id="client-name"
-                        name="name"
-                        defaultValue={activeClient?.name || ""}
-                        required
-                        placeholder="e.g. Aditi Sharma"
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="client-company">Company</label>
-                      <input
-                        id="client-company"
-                        name="company"
-                        defaultValue={activeClient?.company || ""}
-                        placeholder="Business name"
-                      />
-                    </div>
-                    <div className="field span-2">
-                      <label htmlFor="client-email">Email</label>
-                      <input
-                        id="client-email"
-                        name="email"
-                        type="email"
-                        defaultValue={activeClient?.email || ""}
-                        placeholder="hello@example.com"
-                      />
-                    </div>
-                    <div className="field span-2">
-                      <label htmlFor="client-phone">Phone</label>
-                      <input
-                        id="client-phone"
-                        name="phone"
-                        type="tel"
-                        defaultValue={activeClient?.phone || ""}
-                        placeholder="+91 98765 43210"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="modal-foot">
-                  <button
-                    className="button small"
-                    type="button"
-                    onClick={() => {
-                      setModal(null);
-                      setEditingClient(null);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button className="button primary small" type="submit" disabled={saving}>
-                    <Icon name={activeClient ? "check" : "plus"} />{" "}
-                    {saving ? "Saving…" : activeClient ? "Save changes" : "Add client"}
-                  </button>
-                </div>
-              </form>
-            ) : (
-            <>
-            <div className="modal-body">
-             <div className="demo-note" style={{ marginBottom: 14 }}>
-             Payments are not connected in this build. Choose a plan now; you are not charged.
-             </div>
-             <div className="clients-grid">
-             <article className="client-card card">
-             <div className="client-top">
-             <span className="client-square">F</span>
-             <div>
-             <strong>Free</strong>
-             <small>10 invoices per month</small>
-             </div>
-             {plan === "Free" && <span className="pill" style={{ marginLeft: "auto" }}>Current</span>}
-             </div>
-             <div className="client-stats">
-             <span>Price<strong>{money(0)}</strong></span>
-             <span>Clients<strong>Unlimited</strong></span>
-             </div>
-             </article>
-             <article className="client-card card">
-             <div className="client-top">
-             <span className="client-square">P</span>
-             <div>
-             <strong>Pro</strong>
-             <small>Unlimited invoices and priority support</small>
-             </div>
-             {plan === "Pro" && <span className="pill Paid" style={{ marginLeft: "auto" }}>Current</span>}
-             </div>
-             <div className="client-stats">
-             <span>Price<strong>{money(499)}<small> / month</small></strong></span>
-             <span>Support<strong>Priority</strong></span>
-             </div>
-             </article>
-             </div>
-             <div className="success-note" style={{ marginTop: 12 }}>
-             Upgrade billing is not live yet, so this choice is not charged or saved after reload.
-             </div>
+            <p className="mt-2 text-xs font-semibold">Free</p>
+            <p className="text-muted-foreground text-[10px]">{billing.freeLimit} invoices per month</p>
+            <div className="mt-3 flex items-center justify-between text-[10px]">
+              <span className="text-muted-foreground">Used this month</span>
+              <strong>
+                {billing.used} / {billing.freeLimit}
+              </strong>
             </div>
-            <div className="modal-foot">
-             <button className="button small" type="button" onClick={() => setModal(null)}>
-             Close
-             </button>
-             <button className="button primary small" type="button" onClick={() => { setPlan("Pro"); setModal(null); notify("Pro plan selected. Connect Razorpay billing to charge subscriptions."); }}>
-             <Icon name="arrow" />{" "}Choose Pro
-             </button>
+            <div className="bg-muted mt-1.5 h-1.5 w-full overflow-hidden">
+              <div
+                className={cn("h-full", billing.used >= billing.freeLimit ? "bg-destructive" : "bg-primary")}
+                style={{ width: Math.min((billing.used / billing.freeLimit) * 100, 100) + "%" }}
+              />
             </div>
-            </>
+            <div className="mt-3 flex items-center justify-between text-[10px]">
+              <span className="text-muted-foreground">Price</span>
+              <strong>{money(0)}</strong>
+            </div>
+          </div>
+          <div className={cn("border p-3", plan === "Pro" ? "border-primary bg-primary/5" : "bg-background")}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="bg-primary/10 text-primary flex size-7 items-center justify-center text-[10px] font-semibold">P</span>
+              {plan === "Pro" ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Popular</Badge>}
+            </div>
+            <p className="mt-2 text-xs font-semibold">Pro</p>
+            <p className="text-muted-foreground text-[10px]">Unlimited invoices and priority support</p>
+            <div className="mt-3 flex items-center justify-between text-[10px]">
+              <span className="text-muted-foreground">Price</span>
+              <strong>{money(billing.price)}<span className="text-muted-foreground font-normal"> / 30 days</span></strong>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between text-[10px]">
+              <span className="text-muted-foreground">Support</span>
+              <strong>Priority</strong>
+            </div>
+            {plan === "Pro" && settings.planExpiresAt && (
+              <p className="text-muted-foreground mt-2 text-[10px]">Active till {shortDate(settings.planExpiresAt)}. Paying again adds 30 days.</p>
             )}
-          </section>
+          </div>
         </div>
-      )}
-    </div>
-  );
+        <div className="space-y-1.5 px-4 pb-1 text-[10px]">
+          {remaining !== null && remaining > 0 && (
+            <p className="text-muted-foreground">
+              {remaining} of {billing.freeLimit} free invoices left this month. Upgrade anytime for unlimited invoicing.
+            </p>
+          )}
+          {remaining === 0 && (
+            <p className="text-destructive font-medium">
+              Free limit reached. You cannot create another invoice this month until you upgrade (or the month resets).
+            </p>
+          )}
+          {billing.configured ? (
+            <p className="text-muted-foreground">
+              Secure checkout through Razorpay accepts UPI, cards and netbanking. Your plan is activated only after the
+              payment signature is verified on the server.
+            </p>
+          ) : (
+            <p className="text-destructive">
+              Razorpay keys are missing on the server, so checkout is disabled. Add RAZORPAY_TEST_KEY_ID and
+              RAZORPAY_TEST_KEY_SECRET (or live keys) as Worker secrets.
+            </p>
+          )}
+          {payError && <p className="text-destructive font-medium">{payError}</p>}
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" size="sm" onClick={closeModal}>
+            Close
+          </Button>
+          <Button type="button" size="sm" disabled={paying || !billing.configured} onClick={() => void startCheckout()}>
+            <CreditCard />
+            {paying
+              ? "Opening checkout…"
+              : plan === "Pro"
+                ? "Extend 30 days · " + money(billing.price)
+                : "Pay " + money(billing.price) + " · Go Pro"}
+          </Button>
+        </DialogFooter>
+      </>
+    );
+  }
 
   async function submitInvoice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1645,12 +1824,13 @@ export default function DashboardWorkspace({
       const payload = {
         clientName: String(form.get("client") || "").trim(),
         clientEmail: String(form.get("email") || "").trim(),
-  clientPhone: String(form.get("phone") || "").trim(),
+        clientPhone: String(form.get("phone") || "").trim(),
         description: String(form.get("description") || "").trim(),
         issueDate: String(form.get("date") || ""),
         dueDate: String(form.get("due") || ""),
         amount: Number(form.get("amount")),
         taxRate: Number(form.get("tax")),
+        status: String(form.get("status") || "Pending") as InvoiceStatus,
       };
       if (!payload.clientName) throw new Error("Client name is required.");
       if (!payload.description) throw new Error("Describe the service or item.");
@@ -1670,12 +1850,16 @@ export default function DashboardWorkspace({
         await request("/api/invoices", { method: "POST", body: JSON.stringify(payload) });
       }
       await reload();
-      setModal(null);
-      setEditingInvoice(null);
+      closeModal();
       setPage("invoices");
       notify(editing ? "Invoice " + editing.number + " updated." : "Invoice created and saved.");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
+      if (errorCode(error) === "plan_limit") {
+        setModal("upgrade");
+        setPayError("");
+        void reload().catch(() => undefined);
+      }
       notify(errorMessage(error));
     } finally {
       setSaving(false);
@@ -1704,8 +1888,7 @@ export default function DashboardWorkspace({
         await request("/api/clients", { method: "POST", body: JSON.stringify(payload) });
       }
       await reload();
-      setModal(null);
-      setEditingClient(null);
+      closeModal();
       setPage("clients");
       notify(editing ? payload.name + " updated." : "Client added to your workspace.");
       window.scrollTo({ top: 0, behavior: "smooth" });

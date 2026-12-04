@@ -24,6 +24,12 @@ export default defineConfig({
       RAZORPAY_LIVE_KEY_SECRET: bindings.secret(),
       RAZORPAY_TEST_KEY_ID: bindings.secret(),
       RAZORPAY_TEST_KEY_SECRET: bindings.secret(),
+      RAZORPAY_WEBHOOK_SECRET: bindings.secret(),
+      R2_ACCOUNT_ID: bindings.secret(),
+      R2_ACCESS_KEY_ID: bindings.secret(),
+      R2_SECRET_ACCESS_KEY: bindings.secret(),
+      R2_BUCKET_NAME: bindings.secret(),
+      R2_PUBLIC_URL: bindings.secret(),
     },
   }),
 });
